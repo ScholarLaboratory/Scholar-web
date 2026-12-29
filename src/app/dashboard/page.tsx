@@ -44,6 +44,11 @@ export default async function Dashboard() {
         <Link href="/leaderboard" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-amber-300 px-5 py-3 font-bold text-indigo-950"><Trophy size={18}/> Weekly leaderboard</Link>
         <Link className="ml-3 mt-3 inline-flex rounded-xl bg-white px-4 py-3 font-bold text-indigo-800" href="/club">Study club · Create & share ↗</Link>
       </section>
+      <div className="panel flex flex-wrap items-center justify-between gap-3">
+        <div><h2>Team rooms</h2><p>Invite another school and chat with teammates. Guest scores stay separate from account XP.</p></div>
+        <div className="flex flex-wrap gap-3"><a href="/play#team" className="rounded-xl bg-indigo-700 px-4 py-3 font-bold text-white">Create a room</a>
+        <a href="/play#join" className="chip">Join with code</a></div>
+      </div>
       <Missions results={results} xp={totalXp}/>
       <section className="grid gap-4 sm:grid-cols-3">
         {[{ label: 'Total XP', value: totalXp.toLocaleString(), suffix: 'XP' }, { label: 'Quizzes completed', value: results.length.toString(), suffix: 'quizzes' }, { label: 'Correct answers', value: correctAnswers.toString(), suffix: 'answers' }].map((stat) =>

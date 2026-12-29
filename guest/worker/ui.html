@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Scholar · Learn together</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f5fd;color:#1a1c42;font:16px/1.45 system-ui,sans-serif}header,main{max-width:980px;margin:auto;padding:20px}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header a{font-size:28px;letter-spacing:-1.8px;color:#4933c8;font-weight:950;text-decoration:none}header small,.tag{letter-spacing:1.6px;text-transform:uppercase;font-size:12px;font-weight:800}main{padding-top:0}section,aside{padding:clamp(18px,3vw,30px);border-radius:24px;background:white;box-shadow:0 4px 0 #2113610c;border:1px solid #e4e5f4;min-width:0;margin-bottom:18px}h1,h2,p,h3{margin:0 0 12px}h1,h2,h3{letter-spacing:-.045em;line-height:1.15}h1{font-size:clamp(34px,5vw,54px)}h2{font-size:25px}small{font-size:14px}p{color:#595d79}button,input,select,.btn{font:inherit;padding:12px 14px;border-radius:13px;border:1px solid #d6d9ed;background:white;color:inherit;min-width:0;max-width:100%}button,.btn{cursor:pointer;border:0;color:#4126ab;background:#eeeaff;font-weight:750;text-decoration:none}button:hover,.btn:hover{filter:brightness(.95)}button:disabled{opacity:.5;cursor:default}.primary{background:#5233d6;color:white;width:100%;margin-top:10px}.warm{background:#ffda65;color:#221551}label{display:block;margin:14px 0;font-weight:650}label input,label select{width:100%;margin-top:5px;font-weight:400}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}.hero{background:linear-gradient(115deg,#271567,#5933d7);color:white;display:flex;align-items:center;justify-content:space-between;overflow:hidden;border:0;gap:8px}.hero p{color:#edeaff;margin:0;max-width:520px}.tag{display:block;color:#6448cb;margin-bottom:10px}.hero .tag{color:#ffdf72}.hero svg{width:25%;min-width:110px;flex-shrink:0}.num{font-size:28px;letter-spacing:2px;font-weight:900;overflow-wrap:anywhere}.team{padding:15px;background:#f5f5fc;border-radius:16px;margin:12px 0;overflow-wrap:anywhere}.team.mine{background:#eae6ff;border:1px solid #ab98f7}.answer{width:100%;text-align:left;margin-top:10px;padding:16px}.answer.chosen,.selected{background:#5033ce;color:white}.answer:disabled{opacity:1}.chat{height:205px;overflow:auto;margin-bottom:10px}.chat p{margin:5px 0}.chat button{padding:4px 7px}.quick{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}.quick button{padding:9px 13px}.clock{font-weight:850;font-variant-numeric:tabular-nums;font-size:28px;color:#ffdf72}.inline{display:flex;gap:6px}.inline input{flex:1}.notice{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#201643;color:white;padding:14px 20px;border-radius:14px;z-index:3;max-width:94%;width:max-content}.notice:empty{display:none}.muted{color:#646982}.score{color:#4533b8;font-size:23px;font-weight:850}summary{cursor:pointer;font-weight:700}details{padding:12px 0;border-bottom:1px solid #ebebfa}details p{margin-top:10px}footer{text-align:center;color:#666982;padding-bottom:30px;font-size:14px}
+@media(max-width:670px){.grid{display:block}header,main{padding:13px}.hero svg{display:none}main{padding-top:0}.num{font-size:23px}section,aside{margin-bottom:12px}.chat{height:135px}.hero h2{font-size:20px}.answer{padding:12px}}
+
+nav,.stats,.tiles{display:flex;gap:8px;flex-wrap:wrap}
+nav a{padding:9px 12px;text-decoration:none;color:#48496b;font-size:15px;font-weight:680;border-radius:12px}
+nav a.active,nav a:hover{background:#e7e2ff;color:#4a28c2}
+.stats,.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:15px 0 26px}
+article,.tiles a{border-radius:20px;background:white;border:1px solid #e0e1f1;padding:20px;color:inherit;text-decoration:none;box-shadow:0 4px 0 #2113610a}
+article b{font-size:24px;display:block}progress{display:block;width:100%;accent-color:#5b43cf}
+.tiles a:hover{border-color:#816be1;transform:translateY(-2px)}
+.tiles i{display:grid;place-items:center;width:44px;height:44px;border-radius:14px;background:#e8e4ff;color:#5033ce;font:800 24px system-ui;margin-bottom:18px}
+.tiles a:nth-child(3n+2) i{background:#fff1c4;color:#ab5c0a}
+.tiles a:nth-child(3n) i{background:#ccfae9;color:#066849}
+article p,.tiles p,.line p{margin:4px 0;font-size:15px}
+.line{display:flex;align-items:center;justify-content:space-between;padding:13px 5px;border-bottom:1px solid #eee;gap:8px}
+.line.mine{background:#efebff;border-radius:12px}
+textarea{display:block;border:1px solid #d6d9ed;border-radius:14px;font:inherit;width:100%;padding:12px;min-height:100px}
+h1,h2,h3,.answer,section{overflow-wrap:anywhere}
+.hero .quick{margin-top:22px}.hero .btn:not(.warm){background:#fff;color:#4222b6}
+@media(max-width:680px){.stats,.tiles{grid-template-columns:1fr 1fr;gap:10px}.stats article:first-child{grid-column:span 2}.tiles a,article{padding:14px}nav{width:100%;gap:1px}nav a{font-size:14px;padding:8px}.score{font-size:18px}}
+</style>
+<body><header><a href="#home">scholar<span style="color:#9c85fd">.</span></a><nav id="nav"></nav></header>
+<main id="app">Opening your room…</main><div class="notice" id="notice" role="status"></div>
+<footer>Use nicknames only. Keep your team code private. Rooms expire after 24 hours.</footer>
+<script>
+const $=id=>document.getElementById(id),app=$('app'),ABC='ABCD',esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const trophy='<svg viewBox="0 0 200 150" aria-hidden="true"><circle cx="100" cy="76" r="72" fill="#8268ef"/><g transform="rotate(9 100 78)"><path fill="none" stroke="#ffbb38" stroke-width="10" d="M65 40H30Q30 82 77 82M135 40H170Q170 82 123 82M100 90V120H73H127"/><path d="M56 24H144Q143 102 100 102T56 24" fill="#ffdb57"/><path d="M100 35L107 49L123 51L111 63L114 79L100 71L86 79L89 63L77 51L93 49Z" fill="#ff9638"/></g><path fill="#fff" d="M27 5l4 11 11 4-11 4-4 11-4-11-11-4 11-4zM169 100l4 11 11 4-11 4-4 11-4-11-11-4 11-4z"/></svg>';
+let session={},state,index=0,offset=0,serial=0,last=0,poll,toastTimer;
+function toast(s){$('notice').textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('notice').textContent='',4200)}
+/*APP*/
+function invite(code){return (document.body.dataset.share||location.origin)+'/#invite='+code}
+async function api(action,data={}){
+ const r=await fetch(document.body.dataset.endpoint||'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...session,...data,action,guest})});
+ const v=await r.json();if(!r.ok)throw Error(v.error);return v
+}
+function home(){app.innerHTML='<section><h2>Room unavailable</h2><a class="btn" href="#home">Dashboard</a></section>'}
+function fields(team){return '<label>Nickname<input required name="name" minlength="2" maxlength="24" placeholder="e.g. StarFox"></label>'+(team?'<label>Team or school alias<input required name="team" minlength="2" maxlength="24" placeholder="e.g. Cedar Comets"></label>':'')}
+async function form(e,action,code,extra={}){
+ e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;
+ try{const d=Object.fromEntries(new FormData(f));if(d.duration)d.duration=Number(d.duration);
+ if(d.student&&profile?.me.grade!==d.student)await api('grade',{grade:d.student});
+ const r=await api(action,{...d,code,...extra});const {id,key}=r.session;storage.setItem('room:'+id,key);storage.setItem('recent',id);location.hash='room='+id
+ }catch(err){toast(err.message);b.disabled=false}
+}
+async function route(){
+ clearInterval(poll);if(location.hash!=='#review')pin='';state=null;index=0;session={};serial++;last=serial;
+ const params=new URLSearchParams(location.hash.slice(1));const code=params.get('invite'),id=params.get('room');
+ try{
+ menu('team');if(code){let v=await api('inspect',{code});profile=await api('profile');app.innerHTML='<section><span class="tag">'+esc(v.subject)+' · '+(v.grade||'Mixed')+' · Invitation</span><h1>'+(v.mode==='duel'?'Accept a duel':v.captain?'Captain a rival team':'Join '+esc(v.team))+'</h1><form id="join">'+fields(v.captain&&v.mode!=='duel')+studentField(profile.me.grade)+'<button class="primary">'+(v.mode==='duel'?'Accept':v.captain?'Create team':'Join team')+' →</button></form></section>';$('join').elements.name.value=profile.me.alias;$('join').onsubmit=async e=>{e.preventDefault();try{await form(e,'join',code)}catch(error){toast(error.message)}};return}
+ if(id){session={id,key:storage.getItem('room:'+id)};await act('state');if(state&&state.stage!=='results')poll=setInterval(()=>{if(!document.hidden)act('state')},1800);return}
+ const page=location.hash.slice(1).split('&')[0]||'home';
+ await show(page==='join'?'team':page,params)
+ }catch(e){home();toast(e.message)}
+}
+async function act(action,data={}){
+ const seq=++serial;
+ try{const next=await api(action,data);if(seq<=last)return;last=seq;
+ const previous=state;state=next;offset=state.now-Date.now();
+ if(state.stage==='live'&&previous?.stage==='live'){updateChat();if(JSON.stringify(previous.answers)!==JSON.stringify(state.answers))question()}
+ else if(!previous||previous.stage!==state.stage||JSON.stringify(previous.teams)!==JSON.stringify(state.teams))render();
+ if(state.stage==='results'){clearInterval(poll);if(storage.getItem('recent')===session.id)storage.setItem('recent','')}
+ }catch(err){if(!state)home();toast(err.message)}
+}
+function box(title,code,help){return '<section><span class="tag">'+title+'</span><p>'+help+'</p><div class="num">'+code+'</div><div class="quick"><button onclick="copy(this,false)">Copy code</button><button onclick="copy(this,true)">Copy invite link</button></div></section>'}
+async function copy(b,link){const code=b.closest('section').querySelector('.num').textContent;const text=link?invite(code):code;try{await navigator.clipboard.writeText(text);toast('Copied')}catch{prompt('Copy this invitation',text)}}
+function roster(done){
+ const teams=state.teams.slice().sort((a,b)=>b.accuracy-a.accuracy);
+ return teams.map(t=>'<div class="team '+(t.name===state.team?'mine':'')+'"><div class="row"><strong>'+(done&&t.accuracy===teams[0].accuracy?'🏆 ':'')+esc(t.name)+'</strong><span class="score">'+(done?+(t.accuracy*100).toFixed(2)+'%':t.players.length+'/8')+'</span></div>'+t.players.map(p=>esc(p.name)+(t.name===state.team&&p.name===state.name?' (you)':'')+(done?' · '+p.score+'/'+state.count:'')).join(' &nbsp; · &nbsp; ')+'</div>').join('')
+}
+function render(){
+ const s=state;
+ const head='<section class="hero"><div><span class="tag">'+esc(s.subject)+' · '+(s.grade||'Mixed')+' · '+s.duration/60+' min · '+esc(s.name)+'</span><h2>'+esc(s.team)+'</h2></div><div class="clock" id="clock"></div></section>';
+ if(s.stage==='lobby'){
+ if(s.mode==='duel'){
+ app.innerHTML=head+(s.host&&s.teams.length===1?box('Opponent',s.captainCode,'Send this invitation to one friend.'):'')+'<section><h2>Duel lobby</h2>'+roster(false)+(s.host?'<button id="begin" class="primary" '+(s.teams.length<2?'disabled':'')+'>Start duel</button>':'Waiting for your host to start…')+'</section>';
+ if(s.host)$('begin').onclick=()=>act('start');return
+ }
+ app.innerHTML=head+'<div class="grid"><div>'+box('Your team',''+s.teamCode,'Share only with your teammates.')+(s.host?box('Rival captains',s.captainCode,'Send to one captain from each opposing school.'):'')+'</div><aside><h2>Waiting room</h2>'+roster(false)+(s.host?'<p>Wait for all players. Starting locks both invitation types.</p><button class="primary" '+(s.teams.length<2?'disabled':'')+' onclick="act(\'start\')">'+(s.teams.length<2?'Waiting for another team':'Start match →')+'</button>':'<p>Stay here. Your host will start the match.</p>')+'</aside></div>';return}
+ if(s.stage==='countdown'){app.innerHTML=head+'<section><h1>Get ready!</h1>Everyone starts together. Lock your own answers before time runs out.</section>';clock();return}
+ if(s.stage==='results'){
+ const score=s.answers.filter((a,i)=>a===s.questions[i][5]).length;
+
+ app.innerHTML='<section class="hero"><div><span class="tag">Final standings</span><h1>'+score+'/'+s.count+' correct</h1><p>+'+score*10+' XP · Skipped questions count as misses.</p></div>'+trophy+'</section><div class="grid"><section><h2>'+modes[s.mode]+'</h2>'+roster(true)+'<a href="#board" class="btn">Leaderboard →</a> <a href="#home" class="btn">Dashboard</a></section><section><h2>Answer review</h2>'+s.questions.map((q,i)=>'<details><summary>'+(s.answers[i]===q[5]?'✓ ':'○ ')+(i+1)+'. '+esc(q[0])+'</summary><p>Your answer · '+(ABC[s.answers[i]]||'Skipped')+'<br>Correct · '+ABC[q[5]]+' — '+esc(q[q[5]+1])+'</p>'+esc(q[6])+'</details>').join('')+'</section></div>';return}
+ if(['duel','solo'].includes(s.mode)){app.innerHTML=head+'<section id="question"></section>';question();clock();return}
+ app.innerHTML=head+'<div class="grid"><section id="question"></section><aside><h2>Team chat</h2><p>Only '+esc(s.team)+' can see this. Tap a tag to open that question.</p><div class="chat" id="messages" aria-live="polite"></div><div id="quick"></div><form id="chat" class="inline"><input aria-label="Tagged answer" id="message" maxlength="30" placeholder="@3 answer is B" required><button>Send</button></form><small>Use a tagged answer or quick phrase. Chat closes at the end.</small></aside></div>';
+ $('chat').onsubmit=e=>{e.preventDefault();act('chat',{text:$('message').value});$('message').value=''};question();updateChat();clock()
+}
+function go(i){index=i;question()}
+function say(text){act('chat',{text:'@'+(index+1)+' '+text})}
+function question(){
+ const q=state.questions[index],a=state.answers[index];
+ $('question').innerHTML='<div class="quick">'+state.answers.map((v,i)=>'<button class="'+(index===i?'selected':'')+'" onclick="go('+i+')">'+(i+1)+(v===null?'':' ✓')+'</button>').join('')+'</div><h2>'+esc(q[0])+'</h2><small>Tap once to lock your answer.</small>'+q.slice(1).map((o,i)=>'<button class="answer '+(a===i?'chosen':'')+'" '+(a!==null?'disabled':'')+' onclick="lock('+i+')">'+ABC[i]+' · '+esc(o)+'</button>').join('')+
+ (a!==null?state.answers.includes(null)?'<button class="primary" onclick="go(state.answers.indexOf(null))">Next unanswered →</button>':'<p>All answers locked. Waiting for the other players…</p>':'');
+ if(!$('quick'))return;
+ $('quick').innerHTML='<strong>Suggest an answer for @'+(index+1)+'</strong><div class="quick">'+['A','B','C','D','Need help','Agree','Check again','Unsure'].map(x=>'<button onclick="say(this.textContent.length===1?\'answer is \'+this.textContent:this.textContent)">'+x+'</button>').join('')+'</div>'
+}
+function lock(i){act('answer',{q:index,answer:i})}
+function updateChat(){
+ const m=$('messages'),s=state.chat;
+ if(!m)return;
+ if(m.dataset.last===String(s.at(-1)?.at))return;m.dataset.last=String(s.at(-1)?.at);
+ m.innerHTML=s.map(x=>'<p><b>'+esc(x.name)+'</b> <button onclick="go('+(x.q-1)+')">@'+x.q+'</button> '+esc(x.text)+'</p>').join('')||'<p>Suggest an answer below. Your suggestions won’t lock anyone’s choices.</p>';m.scrollTop=m.scrollHeight
+}
+function clock(){if(!state||!['live','countdown'].includes(state.stage)||!$('clock'))return;
+ const sec=Math.max(0,Math.ceil(((state.stage==='live'?state.end:state.start)-Date.now()-offset)/1000));$('clock').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
+window.addEventListener('hashchange',route);setInterval(clock,250);route();
+</script></html>

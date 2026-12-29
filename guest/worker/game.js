@@ -1,0 +1,138 @@
+const banks={
+'Maths':[
+['What is 15% of 240?','24','36','30','48',1,'10% is 24 and 5% is 12. Add these to get 36.'],
+['Solve 3x + 7 = 28.','5','6','7','9',2,'Subtract 7, then divide both sides by 3.'],
+['A bag holds 3 red and 5 blue balls. What is the probability of drawing red?','3/8','3/5','5/8','1/3',0,'Three of the eight equally likely outcomes are red.'],
+['A price rises by 20%, then falls by 20%. What is the overall change?','No change','4% rise','2% fall','4% fall',3,'Starting at 100 gives 120, then 96.'],
+['Which fraction is greatest?','5/8','2/3','3/5','7/12',1,'In units of 1/120 the numerators are 75, 80, 72 and 70.'],
+['The angles of a triangle are in the ratio 2 : 3 : 4. Find the largest.','80°','90°','60°','100°',0,'Each part is 180° divided by 9. Four parts give 80°.'],
+['Find the median of 2, 8, 3, 11, 6.','8','5','6','3',2,'Sort the numbers to get 2, 3, 6, 8, 11.'],
+['How many seconds are in 2.5 hours?','150','7200','7500','9000',3,'Multiply 2.5 by 3600 seconds per hour.']],
+'Science':[
+['Which gas do plants absorb during photosynthesis?','Oxygen','Hydrogen','Carbon dioxide','Helium',2,'Carbon dioxide supplies the carbon for sugars.'],
+['Which unit measures electric current?','Ampere','Volt','Ohm','Watt',0,'An ampere is one coulomb of charge per second.'],
+['Where does most absorption of digested nutrients happen?','Stomach','Small intestine','Liver','Large intestine',1,'Villi in the small intestine increase the surface area for absorption.'],
+['Which planet has the shortest year?','Mars','Earth','Venus','Mercury',3,'Mercury completes its orbit in about 88 Earth days.'],
+['Which particle has a negative charge?','Proton','Electron','Neutron','Photon',1,'The electron has a charge opposite to that of the proton.'],
+['What force gives a 3 kg mass an acceleration of 4 m/s²?','12 N','7 N','1 N','24 N',0,'Net force equals mass times acceleration.'],
+['Which change releases heat to the surroundings?','Melting','Boiling','Condensation','Evaporation',2,'A gas releases energy as it turns into liquid.'],
+['Which organ pumps blood through the body?','Kidney','Lung','Pancreas','Heart',3,'Heart muscle contracts to drive blood through the circulation.']]
+};
+const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),v=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[v%32]).join('');
+function requireThat(ok,m){if(!ok)throw new Error(m)}
+function label(s){
+ s=String(s??'').trim().replace(/ +/g,' ');
+ requireThat(/^[a-zA-Z0-9][a-zA-Z0-9 -]{1,23}$/.test(s)&&!/[0-9]{5}/.test(s),'Use 2–24 letters, short numbers, spaces or hyphens.');
+ return s
+}
+function shuffled(a){for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function team(s,d){
+ const name=label(s.mode==="duel"||s.mode==="solo"?d.name:d.team);
+ requireThat(s.teams.length<8,'The room already has eight teams.');
+ requireThat(!s.teams.some(t=>t.name.toLowerCase()===name.toLowerCase()),'That team name is taken.');
+ s.teams.push({name,code:code(),players:[],chat:[]});return s.teams.at(-1)
+}
+function enter(s,t,d,key){
+ const name=label(d.name);
+ requireThat(!d.uid||!s.teams.some(group=>group.players.some(p=>p.uid===d.uid)),'You are already in this room. Use Resume on the dashboard.');
+ requireThat(t.players.length<8,'This team is full.');
+ requireThat(!t.players.some(p=>p.name.toLowerCase()===name.toLowerCase()),'Pick another nickname.');
+ t.players.push({name,key,uid:d.uid,answers:Array(s.ids.length).fill(null)})
+}
+function phase(s,now){
+ if(!s.start)return 'lobby';
+ if(now<s.start)return 'countdown';
+ return now>=s.end||s.teams.every(t=>t.players.every(p=>p.answers.every(a=>a!==null)))?'results':'live'
+}
+function view(s,key,now){
+ const me=s.teams.flatMap(t=>t.players).find(p=>p.key===key);
+ requireThat(me,'This player session is unavailable.');
+ const own=s.teams.find(t=>t.players.includes(me)),stage=phase(s,now),done=stage==='results',host=s.host===key;
+ const qs=s.cards||s.ids.map(i=>banks[s.subject][i]);
+ return {grade:s.grade,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
+ ...(stage==='lobby'?{teamCode:own.code,...(host?{captainCode:s.captain}:{})}:{}),
+ questions:done?qs:stage==='live'?qs.map(q=>q.slice(0,5)):[],
+ answers:me.answers,chat:stage==='live'?own.chat:[],
+ teams:s.teams.map(t=>{
+ const players=t.players.map(p=>({name:p.name,...(done?{score:p.answers.filter((a,i)=>a===qs[i][5]).length}:{})}));
+ return {name:t.name,players,...(done?{accuracy:players.reduce((a,p)=>a+p.score,0)/(s.ids.length*players.length)}:{})}
+ })}
+}
+import {available,allowed,deck,grades} from './curriculum.js';
+export async function game(db,d){
+ const sql=(q,...args)=>db.prepare(q).bind(...args);
+ const now=Date.now(),key=crypto.randomUUID();
+ if(d.action==='create'){
+ requireThat((d.setId||available(d.subject,d.grade)||(!d.grade&&Object.hasOwn(banks,d.subject)))&&[60,120,180,300].includes(d.duration),'Choose a subject and timer.');
+ const id=crypto.randomUUID();
+ const mode=['duel','solo','school','class','team'].includes(d.mode)?d.mode:'team';
+ let cards=null;
+ if(d.setId){
+ const set=await sql("SELECT * FROM posts WHERE id=? AND status='approved' AND cards<>'[]'",d.setId).first();
+ requireThat(set,'This set is unavailable.');
+ cards=shuffled(JSON.parse(set.cards));d.subject=set.subject;d.grade=set.grade
+ }
+ if(d.grade){
+ requireThat(allowed(d.student,d.grade),'Choose a compatible class in Profile before playing this level.');
+ if(!cards)cards=deck(d.subject,d.grade,[3,5,8].includes(d.count)?d.count:5)
+ }
+ const s={grade:d.grade,mode,cards,subject:d.subject,duration:d.duration,host:key,captain:code(),teams:[],ids:cards?cards.map((_,i)=>i):shuffled([0,1,2,3,4,5,6,7]).slice(0,[3,5,8].includes(d.count)?d.count:5)};
+ enter(s,team(s,d),d,key);
+ if(mode==='solo'){s.start=now;s.end=now+s.duration*1000}
+ await db.batch([sql('DELETE FROM rooms WHERE expires<=?',now),sql('INSERT INTO rooms VALUES(?,0,?,?)',id,JSON.stringify(s),now+86400000),...[s.captain,s.teams[0].code].map(c=>sql('INSERT INTO invites VALUES(?,?)',c,id))]);
+ return {session:{id,key},...view(s,key,now)}
+ }
+ const invite=['join','inspect'].includes(d.action);
+ const id=invite?(await sql('SELECT room FROM invites WHERE code=?',String(d.code).trim().toUpperCase()).first())?.room:d.id;
+ requireThat(typeof id==='string','Check the invite code.');
+ for(let retry=0;retry<8;retry++){
+ const row=await sql('SELECT * FROM rooms WHERE id=? AND expires>?',id,Date.now()).first();
+ requireThat(row,'Room expired or unavailable.');
+ const s=JSON.parse(row.state),time=Date.now(),stage=phase(s,time);
+ let add=null;
+ if(invite){
+ const c=String(d.code).trim().toUpperCase(),captain=c===s.captain;
+ const existing=s.teams.find(t=>t.code===c);
+ requireThat(stage==='lobby'&&(captain||existing),'This invitation is closed.');
+ requireThat(s.mode!=='duel'||(captain&&s.teams.length===1),'Both duel places are taken.');
+ if(d.action==='inspect')return {grade:s.grade,mode:s.mode||'team',captain,team:existing?.name,subject:s.subject};
+ requireThat(!s.grade||allowed(d.student,s.grade),'This match is for '+s.grade+'. Choose a room that matches your class.');
+ const t=captain?team(s,d):existing;
+ if(captain)add=t.code;
+ enter(s,t,d,key)
+ }else{
+ const own=s.teams.find(t=>t.players.some(p=>p.key===d.key));
+ requireThat(own,'Unknown player.');
+ const me=own.players.find(p=>p.key===d.key);
+ if(d.action==='state'){
+ if(stage==='results'&&!s.awarded&&s.teams.some(t=>t.players.some(p=>p.uid))){
+ await award(db,id,s);s.awarded=true;
+ await sql('UPDATE rooms SET state=?, version=version+1 WHERE id=? AND version=?',JSON.stringify(s),id,row.version).run()
+ }
+ return view(s,d.key,time);
+ }
+ if(d.action==='start'){
+ requireThat(s.host===d.key&&stage==='lobby'&&s.teams.length>=2,'Only the host can start once two teams join.');
+ s.start=time+5000;s.end=s.start+s.duration*1000
+ }else{
+ requireThat(stage==='live','The round is not live.');
+ if(d.action==='answer'){
+ requireThat(Number.isInteger(d.q)&&d.q>=0&&d.q<s.ids.length&&me.answers[d.q]===null&&[0,1,2,3].includes(d.answer),'This answer is already locked or invalid.');
+ me.answers[d.q]=d.answer
+ }else if(d.action==='chat'){
+ requireThat(!['duel','solo'].includes(s.mode),'Chat is for teams only.');
+ const m=String(d.text).trim().match(/^@([1-9]|1[0-9]|20) +(answer is [a-d]|[a-d]|agree|check again|need help|why|unsure|good job|let me try)[.!?]?$/i);
+ requireThat(m&&Number(m[1])<=s.ids.length,'Use the question number and a quick message, e.g. @3 answer is B.');
+ requireThat(!me.last||time-me.last>=900,'Give teammates a second.');
+ me.last=time;
+ own.chat.push({q:Number(m[1]),name:me.name,text:m[2],at:time});own.chat=own.chat.slice(-40)
+ }else throw Error('Unknown action.')
+ }}
+ const update=sql('UPDATE rooms SET state=?, version=version+1 WHERE id=? AND version=?',JSON.stringify(s),id,row.version);
+ const result=add?(await db.batch([update,sql('INSERT INTO invites SELECT ?,? WHERE changes()=1',add,id)]))[0]:await update.run();
+ if(result.meta.changes===1){
+ if(phase(s,time)==='results'&&d.uid)await award(db,id,s);
+ return {...(invite?{session:{id,key}}:{}),...view(s,invite?key:d.key,time)}}
+ }
+ throw Error('Room is busy. Try again.')
+}

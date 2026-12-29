@@ -8,6 +8,7 @@ export default async function SubjectsPage() {
   if (!await getCurrentUser()) redirect('/login');
   const { data: subjects, error } = await getSubjects();
   return <main className="mx-auto max-w-5xl px-6 py-12">
+    <a className="chip" href="/play#solo">Practise by class · JSS, SS, WAEC and JAMB →</a>
     <Link href="/dashboard" className="text-sm font-semibold text-indigo-700">← Back to dashboard</Link>
     <div className="mt-10"><p className="text-sm font-semibold uppercase tracking-widest text-indigo-700">Learning library</p><h1 className="mt-3 text-4xl font-bold">Choose a subject</h1><p className="mt-3 text-neutral-600">Explore topics and prepare for your next quiz.</p></div>
     {error ? <p role="alert" className="mt-8 rounded-xl border border-red-200 bg-red-50 p-4 text-red-700">{error}</p> :

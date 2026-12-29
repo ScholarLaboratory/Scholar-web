@@ -25,6 +25,7 @@ export default async function Leaderboard({ searchParams }: { searchParams: Prom
   const ahead = entries?.findLast(e => e.totalXp > (me?.totalXp ?? 0));
   return <main className="mx-auto max-w-3xl px-4 py-9">
     <Link className="font-bold text-indigo-700" href="/dashboard">← Dashboard</Link>
+    <a className="ml-4 chip" href="/play#board">Guest rankings by class</a>
     <header className="relative mt-6 overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-indigo-800 to-violet-600 p-7 text-white">
       <Trophy className="absolute -right-5 -top-4 rotate-12 text-white/10" size={188}/>
       <p className="text-xs font-bold uppercase tracking-widest text-amber-200">Scholar · Top 20</p>

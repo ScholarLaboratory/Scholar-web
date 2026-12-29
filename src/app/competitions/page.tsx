@@ -20,6 +20,11 @@ export default async function Competitions() {
     <p className="mt-10 text-sm font-semibold uppercase tracking-widest text-indigo-700">Hosted events</p>
     <h1 className="mt-3 text-4xl font-bold">Competitions</h1>
     <p className="mt-3 text-neutral-600">Discover hosted quizzes, join an open event and see the final rankings.</p>
+      <div className="panel flex flex-wrap items-center justify-between gap-3">
+        <div><h2>Team rooms</h2><p>Invite another school and chat with teammates. Guest scores stay separate from account XP.</p></div>
+        <div className="flex flex-wrap gap-3"><a href="/play#team" className="rounded-xl bg-indigo-700 px-4 py-3 font-bold text-white">Create a room</a>
+        <a href="/play#join" className="chip">Join with code</a></div>
+      </div>
     {organizer && <Link href="/competitions/new" className="mt-6 inline-block rounded-xl bg-indigo-700 px-5 py-3 text-sm font-semibold text-white">Host a competition</Link>}
     {error ? <p role="alert" className="mt-10 rounded-xl bg-red-50 p-4 text-red-700">{error}</p> :
       events.length ? <div className="mt-10 grid gap-4 sm:grid-cols-2">{events.map(event =>

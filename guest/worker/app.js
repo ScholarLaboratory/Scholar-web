@@ -1,0 +1,181 @@
+const storage=(()=>{try{localStorage.setItem('storageCheck','ok');localStorage.removeItem('storageCheck');return localStorage}catch{
+ const memory=new Map();toast('Private storage is blocked. Stay in this tab to keep your progress.');
+ return {getItem:key=>memory.get(key),setItem:(key,v)=>memory.set(key,v)}
+}})();
+const guest=storage.getItem('scholarGuest')||crypto.randomUUID();
+storage.setItem('scholarGuest',guest);
+let pin='',profile,feedFilter='all',draft=[];
+const gradeNames=Object.keys(catalog);
+function gradeList(current,options=gradeNames){return options.map(g=>'<option '+(current===g?'selected':'')+'>'+g+'</option>').join('')}
+function studentField(level){
+ return '<label>My class or exam track<select name="student" required><option value="">Choose your class</option>'+gradeList(level)+'</select></label>'
+}
+function selector(){
+ return studentField(profile?.me.grade)+'<label>Question standard<select name="grade" required></select></label><label>Subject group<select name="group"></select></label><label>Subject<select name="subject" required></select></label><small>Original revision questions. WAEC and JAMB tracks are practice, not official past papers.</small>'
+}
+function bindPicker(f,topic){
+ const {student,grade,group,subject}=f.elements;
+ function subjects(){
+ const list=catalog[grade.value]||[];
+ subject.innerHTML=list.filter(([,g])=>!group.value||g===group.value).map(([n])=>'<option>'+n+'</option>').join('');
+ if(topic&&Array.from(subject.options).some(o=>o.value===topic))subject.value=topic;
+ }
+ function groups(){
+ group.innerHTML='<option value="">All subject groups</option>'+[...new Set((catalog[grade.value]||[]).map(pair=>pair[1]))].map(g=>'<option>'+esc(g)+'</option>').join('');
+ subjects()
+ }
+ function levels(){
+ const junior=student.value.startsWith('JSS');
+ const options=student.value?(junior?gradeNames.slice(0,gradeNames.indexOf(student.value)+1):gradeNames.slice(3)):[];
+ grade.innerHTML=gradeList(student.value,options);groups()
+ }
+ levels();grade.onchange=groups;group.onchange=subjects;
+ student.onchange=async()=>{levels();if(student.value)try{await api('grade',{grade:student.value});profile.me.grade=student.value}catch(e){toast(e.message)}}
+}
+
+const modes={solo:'Practice',duel:'1v1 challenge',team:'Team rooms',school:'School cup',class:'Class cup'};
+const nav=[['home','Dashboard'],['team','Compete'],['board','Leaderboard'],['club','Study club'],['studio','Create'],['profile','Profile']];
+function menu(active){
+ $('nav').innerHTML=nav.map(([k,label])=>'<a class="'+(k===active?'active':'')+'" href="#'+k+'">'+label+'</a>').join('')
+}
+function hero(tag,title,text){return '<section class="hero"><div><span class="tag">'+tag+'</span><h1>'+title+'</h1><p>'+text+'</p></div>'+trophy+'</section>'}
+function playerTag(p){return esc(p.alias)+' <small>· '+p.id.slice(0,4)+'</small>'}
+function recent(){
+ const old=storage.getItem('recent');
+ return old?'<a class="btn" href="#room='+esc(old)+'">Resume last round ↗</a>':''
+}
+async function show(section,params){
+ const run=last;
+ menu(modes[section]?'team':section);
+ if(section==='board'||section==='alltime')return board(section==='board');
+ if(section==='club'||section==='review')return feed(section==='review'?'review':'all');
+
+ profile=await api('profile');if(run!==last)return;
+ if(section==='studio')return studio();
+ if(Object.hasOwn(modes,section))return arena(section,params);
+ const {stats,me,history,streak,hits}=profile,xp=stats.hits*10;
+ const league=['Bronze','Silver','Gold','Scholar Elite'][[250,750,1500].filter(n=>xp>=n).length];
+ const focus=[...new Set(history.map(h=>h.subject))].map(name=>{
+ const rounds=history.slice(0,20).filter(r=>r.subject===name);
+ return {name,accuracy:rounds.reduce((s,r)=>s+r.points,0)/rounds.reduce((s,r)=>s+r.total,0)}
+ }).filter(r=>r.accuracy<1).sort((a,b)=>a.accuracy-b.accuracy)[0];
+ const list=history.slice(0,10).map(r=>'<div class="line"><b>'+esc(r.subject)+' · '+modes[r.mode]+'</b><span>'+r.points+'/'+r.total+' &nbsp; <b>+'+r.points*10+' XP</b></span></div>').join('')||'<p>Play your first round to see results here.</p>';
+ if(section==='profile'){
+ app.innerHTML=hero('Your profile',playerTag(me),'This guest profile is saved in this browser. Use a nickname and avoid personal details.')+
+ '<div class="grid"><section><h2>Nickname</h2><form id="rename">'+studentField(me.grade)+'<label>Visible on the leaderboard<input name="alias" minlength="2" maxlength="24" required value="'+esc(me.alias)+'"></label><button class="primary">Save nickname</button></form><p style="margin-top:15px">Clearing browser data removes your access to this guest profile.</p><a href="#review">Facilitator access</a></section><section><h2>Recent rounds</h2>'+list+'</section></div>';
+ $('rename').onsubmit=async e=>{e.preventDefault();try{await api('grade',{grade:e.target.student.value});await api('rename',{alias:e.target.alias.value});toast('Saved');route()}catch(err){toast(err.message)}};return
+ }
+ app.innerHTML='<section class="hero"><div><span class="tag">✦ '+(me.grade||'Guest')+' · '+league+' league · '+xp+' XP</span><h1>Hi, '+esc(me.alias)+'!</h1><p>Invite your classmates or warm up with a solo quiz.</p><div class="quick"><a class="btn warm" href="#team">Create a room →</a><a class="btn" href="#join">Join with code</a></div></div>'+trophy+'</section>'+
+ '<div class="team row"><strong>'+esc(me.grade||'Choose your class')+' · '+(me.grade?'Personalised subject choices':'JSS1–3, SS1–3, WAEC or JAMB')+'</strong><a class="btn" href="#profile">Edit profile →</a></div><div class="stats"><article><span class="tag">Daily mission</span><b>'+Math.min(5,hits)+' / 5 correct</b><progress max="5" value="'+hits+'"></progress><small>'+(hits>=5?'★ Daily ace earned':'Resets at midnight UTC')+'</small></article><article><span class="tag">Streak</span><b>'+streak+' day'+(streak===1?'':'s')+'</b><p>'+(streak>=3?'★ On fire':'Play three days in a row')+'</p></article><article><span class="tag">Accuracy</span><b>'+(stats.total?Math.round(100*stats.hits/stats.total)+'%':'—')+'</b><p>'+stats.rounds+' rounds played</p></article></div>'+
+ '<div class="row"><h2>Choose your next round</h2>'+recent()+'</div><div class="tiles">'+
+ [['solo','✎','Practice',focus?'Revisit '+focus.name+' · '+Math.round(focus.accuracy*100)+'% correct':'Review answers and explanations'],['duel','⚡','1v1 challenge','Race a friend on a shared clock'],['school','⚑','School cup','Compete by school or class'],['board','★','Leaderboard','See weekly and all-time ranks'],['club','✦','Study club','Follow students and try their sets'],['studio','＋','Question studio','Write questions or import CSV']].map(([k,i,t,sub])=>'<a href="#'+k+(k==='solo'&&focus?'&topic='+encodeURIComponent(focus.name):'')+'"><i>'+i+'</i><h3>'+t+'</h3><p>'+sub+'</p></a>').join('')+'</div><section><h2>Recent results</h2>'+list+'</section>'
+}
+function arena(mode,params){
+ const solo=mode==='solo',duel=mode==='duel',setId=params.get('set');
+ const subtitle=solo?'Answer at your own pace within the timer. Review every solution when you finish.':duel?'Send one opponent a private link. Start once you’re both in the lobby.':'Send teammates your team code and give opposing captains a separate code. Team accuracy determines the winner.';
+ app.innerHTML='<div class="quick">'+Object.entries(modes).map(([k,t])=>'<a class="btn '+(mode===k?'selected':'')+'" href="#'+k+(setId?'&set='+encodeURIComponent(setId):'')+'">'+t+'</a>').join('')+'</div>'+
+ '<div class="grid"><section><span class="tag">New round</span><h2>'+modes[mode]+'</h2><p>'+subtitle+'</p><form id="create">'+fields(!duel&&!solo)+
+ (setId?'<p class="team">Study club · Selected question set</p>'+studentField(profile.me.grade):selector()+'<label>Questions<select name="count"><option>3</option><option selected>5</option><option>8</option></select></label>')+
+ '<label>Time<select name="duration"><option value="60">1 minute</option><option selected value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label><button class="primary">'+(solo?'Start practice':'Create room')+' →</button></form></section>'+
+ '<aside><span class="tag">Already invited?</span><h2>Join a room</h2><form id="enter"><label>Invite code<input required name="code" minlength="10" maxlength="10" placeholder="10 characters"></label><button class="primary">Find room →</button></form><div class="team"><strong>Fair play</strong><p>Everyone receives the same questions and answer order. Correct answers earn 10 XP.</p>Use a separate browser or device for each player.</div>'+recent()+'</aside></div>';
+ const f=$('create');f.elements.name.value=profile.me.alias;
+ if(!setId)bindPicker(f,params.get('topic'));
+ if(f.team&&['school','class'].includes(mode))f.team.placeholder=mode==='school'?'School alias':'School and class alias';
+ f.onsubmit=e=>form(e,'create',undefined,{mode,setId,subject:f.subject?.value||'Maths',count:Number(f.elements.count?.value)});
+ $('enter').onsubmit=e=>{e.preventDefault();location.hash='invite='+encodeURIComponent(e.target.code.value.trim().toUpperCase())};
+ if(location.hash==='#join')$('enter').elements.code.focus()
+}
+async function board(week,grade=''){
+ const seq=last,{me,board}=await api('leaders',{week,grade});if(last!==seq)return;
+ menu('board');
+ app.innerHTML=hero('Top 20 · Shared ranks','Leaderboard','Earn 10 XP for each correct answer in a completed round. Weekly rankings restart on Monday at 00:00 UTC.')+
+ '<div class="quick"><a class="btn '+(week?'selected':'')+'" href="#board">This week</a><a class="btn '+(!week?'selected':'')+'" href="#alltime">All time</a></div>'+
+ '<section><label>Filter by question standard<select id="boardgrade"><option value="">All levels</option>'+gradeList(grade)+'</select></label>'+(board.map(p=>'<div class="line '+(p.player===me.id?'mine':'')+'"><div><b>'+(p.place<=3?['🥇','🥈','🥉'][p.place-1]:'#'+p.place)+' '+playerTag({...p,id:p.player})+(p.player===me.id?' · You':'')+'</b><p>'+p.rounds+' rounds</p></div><strong class="score">'+p.xp+' XP</strong></div>').join('')||'<p>No scores yet. Finish a round to claim the first spot.</p>')+'<a class="btn" href="#solo">Practice now →</a></section>'; $('boardgrade').onchange=e=>board(week,e.target.value)
+}
+async function feed(filter){
+ const staff=['review','manage'].includes(filter);feedFilter=filter;
+ if(staff&&!pin){app.innerHTML='<section><h2>Facilitator access</h2><p>Only the facilitator can approve posts and publish question sets.</p><form id="access"><label>Private key<input type="password" autocomplete="off" required></label><button class="primary">Open review queue</button></form></section>';
+ $('access').onsubmit=e=>{e.preventDefault();pin=e.target.querySelector('input').value;feed('review')};return}
+ const seq=last;let data;
+ try{data=await api('feed',{filter,pin:staff?pin:''})}catch(e){if(staff){pin='';feed('review')}toast(e.message);return}
+ if(seq!==last)return;
+ const {me,list}=data;
+ app.innerHTML=hero(staff?'Facilitator':'Community',staff?'Review submissions':'Study club',staff?'Check academic relevance, accuracy and privacy. Reject contact details and personal information.':'Share a study tip, find someone to follow or challenge a friend with a student-made quiz.')+
+ '<div class="quick">'+(staff?['review','manage']:['all','following','mine']).map(v=>'<button class="'+(filter===v?'selected':'')+'" data-filter="'+v+'">'+(v==='manage'?'Published':v[0].toUpperCase()+v.slice(1))+'</button>').join('')+(staff?'<button id="exit">Lock review</button>':'<a class="btn warm" href="#studio">＋ Create</a><a class="btn" href="#review">Facilitator</a>')+'</div><div id="posts"></div>';
+ if(staff)$('exit').onclick=()=>{pin='';location.hash='club'};
+ document.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>feed(b.dataset.filter));
+ if(!list.length)$('posts').innerHTML='<section>No posts here yet.</section>';
+ for(const p of list){
+ const el=document.createElement('section'),mine=p.author===me.id;
+ el.innerHTML='<div class="row"><strong>'+esc(p.alias)+' · '+p.author.slice(0,4)+'</strong><span class="tag">'+esc(p.subject)+' · '+(p.grade||'Mixed')+' · '+p.status+'</span></div><p style="white-space:pre-wrap">'+esc(p.body)+'</p>'+
+ (p.count?'<p><b>'+p.count+' questions · '+p.difficulty+'</b> · '+(p.rating?'★ '+p.rating:'Unrated')+'</p>':'')+
+ (staff?p.cards.map(q=>'<div class="team"><strong>'+esc(q[0])+'</strong><p>'+q.slice(1,5).map((o,i)=>(q[5]===i?'✓ ':'')+esc(o)).join(' · ')+'</p>'+esc(q[6])+'</div>').join(''):'');
+ const bar=document.createElement('div');bar.className='quick';el.append(bar);
+ function btn(title,fn){const b=document.createElement('button');b.textContent=title;b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){toast(e.message)}finally{b.disabled=false}};bar.append(b)}
+ async function update(action,d){await api(action,d);await feed(filter)}
+ if(staff){
+ if(p.status==='pending')btn('Approve',()=>update('review',{pin,post:p.id,status:'approved'}));
+ btn(p.status==='pending'?'Reject':'Unpublish',()=>update('review',{pin,post:p.id,status:'rejected'}))
+ }else if(p.status==='approved'){
+ if(!mine)btn(p.following?'Unfollow':'+ Follow',()=>update('follow',{on:!p.following,target:p.author}));
+ if(p.count){
+ for(const k of ['solo','duel','team'])btn(modes[k],()=>location.hash=k+'&set='+p.id);
+ if(!mine){const select=document.createElement('select');select.setAttribute('aria-label','Rate set');select.innerHTML='<option value="">Rate</option>'+[1,2,3,4,5].map(n=>'<option value="'+n+'">'+'★'.repeat(n)+'</option>').join('');select.onchange=()=>select.value&&update('rate',{post:p.id,rating:Number(select.value)}).catch(e=>toast(e.message));bar.append(select)}
+ }
+ btn('Share ↗',async()=>{if(navigator.share)await navigator.share({text:p.body});else{await navigator.clipboard.writeText(p.body);toast('Post copied')}})
+ }
+ $('posts').append(el)
+ }
+}
+function studio(){
+ draft=[];
+ app.innerHTML=hero('Create & share','Question studio','Write a study post, add questions or import a CSV file. A facilitator checks each submission before it goes live.')+
+ '<section><form id="editor"><div class="grid">'+selector()+'<label>Difficulty<select name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Expert</option></select></label></div><label>Study post or set introduction<textarea name="body" required minlength="8" maxlength="800" placeholder="Share a study tip or describe your quiz…"></textarea></label><p>Academic topics only. Leave out names, contact information and links.</p><div class="quick"><button type="button" id="add">＋ Add question</button><a class="btn" download="questions.csv" id="sample">Sample CSV ↓</a></div><details><summary>Facilitator AI drafts</summary><p>Requires a facilitator key and a configured AI provider. Review generated questions before submitting.</p><label>Facilitator key<input id="aiKey" type="password" autocomplete="off"></label><button type="button" id="ai">Draft 5 questions</button></details><label>Import up to 20 questions<input type="file" id="csv" accept=".csv"></label><div id="cards"></div><button class="primary">Submit for review →</button></form></section>';
+ bindPicker($('editor'));
+ $('ai').onclick=async e=>{
+ const b=e.target;b.disabled=true;b.textContent='Drafting…';
+ try{if(draft.length>15)throw Error('Make space for five questions.');
+ const editor=$('editor'),r=await api('draft',{grade:editor.grade.value,subject:editor.subject.value,level:editor.level.value,pin:$('aiKey').value});
+ draft.push(...r.cards);editCards();toast('Check all answers before submitting.')}
+ catch(err){toast(err.message)}finally{b.disabled=false;b.textContent='Draft 5 questions'}
+ };
+ $('sample').href='data:text/csv;charset=utf-8,'+encodeURIComponent('question,A,B,C,D,answer,explanation\nWhat is 15% of 80?,8,12,15,20,B,Multiply 80 by 0.15 to get 12.\n');
+ $('add').onclick=()=>{if(draft.length>=20)return toast('20 questions maximum.');draft.push(['','','','','',0,'']);editCards()};
+ $('csv').onchange=async e=>{
+ try{
+ const f=e.target.files[0];if(!f||f.size>100000)throw Error('Choose a CSV up to 100 KB.');
+ const rows=csvRows(await f.text());
+ if(rows.shift()?.join(',')!=='question,A,B,C,D,answer,explanation'||!rows.length||rows.length+draft.length>20)throw Error('Use the sample headers and 1–20 questions.');
+ const cards=rows.map((row,i)=>{if(row.length!==7||!row.every(x=>x.trim())||!/^([A-D])$/i.test(row[5]))throw Error('Check row '+(i+2)+'. Use A–D for the answer.');row[5]=ABC.indexOf(row[5].toUpperCase());return row});
+ draft.push(...cards);editCards();toast('Imported '+cards.length+' questions.')
+ }catch(err){toast(err.message)}finally{e.target.value=''}
+ };
+ $('editor').onsubmit=async e=>{
+ e.preventDefault();const f=e.target,b=f.querySelector('.primary');b.disabled=true;
+ try{await api('publish',{...Object.fromEntries(new FormData(f)),cards:draft});location.hash='club';toast('Submitted. Check Mine for review status.')}catch(err){toast(err.message)}finally{b.disabled=false}
+ }
+}
+function csvRows(text){
+ let rows=[],row=[],v='',quoted=false;
+ for(let i=0;i<text.length;i++){
+ const x=text[i];if(x==='"'){if(quoted&&text[i+1]==='"'){v+='"';i++}else quoted=!quoted}
+ else if(!quoted&&(x===','||x==='\n')){row.push(v.trim());v='';if(x==='\n'){if(row.some(Boolean))rows.push(row);row=[]}}else v+=x
+ }
+ if(quoted)throw Error('Check the quotation marks in your CSV.');
+ row.push(v.trim());if(row.some(Boolean))rows.push(row);return rows
+}
+function editCards(){
+ $('cards').innerHTML='';
+ draft.forEach((card,n)=>{
+ const block=document.createElement('div');block.className='team';
+ block.innerHTML='<div class="row"><h3>Question '+(n+1)+'</h3><button type="button">Remove</button></div>';
+ block.querySelector('button').onclick=()=>{draft.splice(n,1);editCards()};
+ ['Question','A','B','C','D','Correct answer','Explain the answer'].forEach((title,i)=>{
+ const l=document.createElement('label');l.textContent=title;
+ const input=document.createElement(i===5?'select':'input');
+ if(i===5)input.innerHTML=[...ABC].map((a,j)=>'<option value="'+j+'">'+a+'</option>').join('');
+ else{input.required=true;input.maxLength=500}
+ input.value=card[i];input.oninput=()=>card[i]=i===5?Number(input.value):input.value;l.append(input);block.append(l)
+ });$('cards').append(block)
+ })
+}

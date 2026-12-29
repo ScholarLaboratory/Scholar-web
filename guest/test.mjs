@@ -1,0 +1,87 @@
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import {game} from './worker/game.js';
+const sql=new DatabaseSync(':memory:');sql.exec(readFileSync('drizzle/0000_rooms.sql','utf8'));
+const db={prepare(q){return {bind(...a){const p=sql.prepare(q);return {first:()=>p.get(...a),all:()=>({results:p.all(...a)}),run:()=>({meta:p.run(...a)})}}}},batch(arr){return arr.map(x=>x.run())}};
+let now=Date.now();Date.now=()=>now;
+const call=(action,data={},s={})=>game(db,{action,...data,...s.session});
+const a=await call('create',{name:'Ali',team:'North',duration:60,subject:'Maths'});
+const b=await call('join',{code:a.captainCode,team:'South',name:'Sola'});
+const c=await call('join',{code:a.teamCode,name:'Ama'});
+const d=await call('join',{code:b.teamCode,name:'Ada'});
+assert.equal(d.teams[1].players.length,2);
+assert(!c.captainCode);assert(!JSON.stringify(b).includes(a.teamCode));
+await assert.rejects(call('start',{},b));
+await call('start',{},a);await assert.rejects(call('join',{code:a.teamCode,name:'Tim'}));
+await assert.rejects(call('chat',{text:'@3 answer is B'},a));
+now+=5100;
+assert.deepEqual((await call('state',{},a)).questions,(await call('state',{},b)).questions);
+assert.equal((await call('state',{},a)).questions[0].length,5);
+await call('chat',{text:'@3 answer is B'},c);
+assert.equal((await call('state',{},a)).chat[0].text,'answer is B');
+assert.equal((await call('state',{},b)).chat.length,0);
+await assert.rejects(call('chat',{text:'@6 answer is B'},b));
+await Promise.all([a,b,c,d].map(s=>call('answer',{q:0,answer:1},s)));
+await assert.rejects(call('answer',{q:0,answer:2},a));
+now+=61000;
+const final=await call('state',{},a);assert.equal(final.stage,'results');assert.equal(final.chat.length,0);assert.equal(final.teams[0].accuracy,final.teams[1].accuracy);
+await assert.rejects(call('chat',{text:'@1 agree'},a));
+console.log('4 players, 2 teams, shared clock, invites, chat privacy and scoring passed')
+import worker from './dist/server/index.js';
+sql.exec(readFileSync('drizzle/0001_scholar.sql','utf8'));
+sql.exec(readFileSync('drizzle/0002_grade.sql','utf8'));
+const one=crypto.randomUUID(),two=crypto.randomUUID();
+async function invoke(guest,action,params={}){
+ const response=await worker.fetch(new Request('https://scholar.example/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({guest,action,...params})}),{DB:db});
+ const v=await response.json();if(v.error)throw Error(v.error);return v;
+}
+const profile=await invoke(one,'profile');
+assert.notEqual(profile.me.id,(await invoke(two,'profile')).me.id);
+const cards=[['How much is 4 + 2?','1','2','6','9',2,'Add 2 to 4.']];
+await invoke(one,'publish',{cards,body:'A new study quiz',level:'Beginner',subject:'Maths'});
+assert.equal((await invoke(two,'feed')).list.length,0);
+const post=(await invoke(one,'feed',{filter:'mine'})).list[0].id;
+await assert.rejects(invoke(two,'review',{post,pin:'wrong',status:'approved'}));
+sql.prepare("UPDATE posts SET status='approved' WHERE id=?").run(post);
+await invoke(two,'follow',{target:profile.me.id,on:true});
+await invoke(two,'rate',{post,rating:5});
+const entry=(await invoke(two,'feed',{filter:'following'})).list[0];
+assert.equal(entry.rating,5);assert(!entry.cards);
+const solo=await invoke(two,'create',{mode:'solo',name:'Beta',duration:60,subject:'Maths',setId:post});
+assert.equal(solo.questions[0].length,5);
+const end=await invoke(two,'answer',{...solo.session,q:0,answer:2});
+assert.equal(end.stage,'results');
+await invoke(two,'state',solo.session);
+assert.equal((await invoke(two,'leaders',{week:true})).board[0].xp,10);
+assert.equal((await invoke(two,'profile')).stats.rounds,1);
+const duel=await invoke(one,'create',{mode:'duel',name:'Alpha',duration:120,subject:'Science',count:3});
+const rival=await invoke(two,'join',{code:duel.captainCode,name:'Beta'});
+await assert.rejects(invoke(crypto.randomUUID(),'join',{code:duel.captainCode,name:'Cheat'}));
+await invoke(one,'start',duel.session);
+now+=5500;
+assert.deepEqual((await invoke(one,'state',duel.session)).questions,(await invoke(two,'state',rival.session)).questions);
+console.log('Guest profiles, moderation, practice, custom questions, follows, ratings, XP and duels passed');
+import {available,grades,deck} from './worker/curriculum.js';
+const html=readFileSync('dist/guest.html','utf8');
+const catalog=JSON.parse(html.split('const catalog=')[1].split(';')[0]);
+for(const g of grades){
+ console.log(g,catalog[g].length);
+ for(const [name] of catalog[g]){
+ assert(available(name,g));
+ const qs=deck(name,g,8);
+ assert.equal(qs.length,8);
+ for(const q of qs){assert.equal(new Set(q.slice(1,5)).size,4);assert(q[5]>=0&&q[5]<4)}
+ }
+}
+await invoke(one,'grade',{grade:'JSS2'});
+await invoke(two,'grade',{grade:'SS3'});
+const exam={mode:'team',name:'Senior',team:'Blue',duration:120,subject:'Economics',grade:'JAMB',count:5};
+await assert.rejects(invoke(one,'create',exam));
+const senior=await invoke(two,'create',exam);
+await assert.rejects(invoke(one,'join',{code:senior.teamCode,name:'Junior'}));
+const junior=await invoke(one,'create',{...exam,subject:'Basic Science',grade:'JSS2',mode:'solo'});
+assert.equal(junior.questions.length,5);
+for(let i=0;i<5;i++)await invoke(one,'answer',{...junior.session,q:i,answer:0});
+assert.equal((await invoke(one,'leaders',{grade:'JSS2'})).board.length,1);
+console.log('Subject pools, JSS2 and JAMB match boundaries and grade leaderboard passed.');

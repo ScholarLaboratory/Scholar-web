@@ -22,6 +22,7 @@ export default async function Club({ searchParams }: { searchParams: Promise<{ v
   return (
     <main className="club mx-auto max-w-3xl space-y-5 px-4 py-8">
       <Link href="/dashboard">← Dashboard</Link>
+    <a className="chip" href="/play#studio">Guest question studio · Choose class and subject</a>
       <header className="burst">
         <p>Scholar community</p>
         <h1>Study club</h1>
