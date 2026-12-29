@@ -8,7 +8,7 @@ import { useRouter } from 'next/navigation';
  * the facilitator is preparing the start, or the quiz is running.
  * The server remains authoritative for all status and leaderboard data.
  */
-export function CompetitionLiveRefresh({ active }: { active: boolean }) {
+export function CompetitionLiveRefresh({ active,fast }: { active: boolean;fast?:boolean }) {
   const router = useRouter();
 
   useEffect(() => {
@@ -16,13 +16,13 @@ export function CompetitionLiveRefresh({ active }: { active: boolean }) {
     const refresh = () => {
       if (document.visibilityState === 'visible') router.refresh();
     };
-    const interval = window.setInterval(refresh, 10000);
+    const interval = window.setInterval(refresh, fast ? 2000 : 8000);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [active, router]);
+  }, [active, router,fast]);
 
   return null;
 }

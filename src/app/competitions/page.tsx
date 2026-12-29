@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { apiBaseUrl, getCurrentUser, SESSION_COOKIE } from '@/lib/auth';
-type Event = { id: string; title: string; status: string; questionCount: number; durationSeconds: number; scheduledAt: string | null; facilitator: { fullName: string; username: string }; topic: { name: string; subject: { name: string } }; _count: { participants: number } };
+type Event = { division:string; id: string; title: string; status: string; questionCount: number; durationSeconds: number; scheduledAt: string | null; facilitator: { fullName: string; username: string }; topic: { name: string; subject: { name: string } }; _count: { participants: number } };
 export default async function Competitions() {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
@@ -26,8 +26,8 @@ export default async function Competitions() {
         <Link key={event.id} href={`/competitions/${event.id}`} className="rounded-2xl border bg-white p-6 transition hover:border-indigo-300 hover:shadow-md">
           <div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-wider text-indigo-700">{event.topic.subject.name} · {event.topic.name}</span><span className="rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-700">{event.status}</span></div>
           <h2 className="mt-4 text-xl font-bold">{event.title}</h2>
-          <p className="mt-2 text-sm text-neutral-500">Hosted by {event.facilitator.fullName}</p>
-          <p className="mt-4 text-sm text-neutral-600">{event.questionCount} questions · {Math.round(event.durationSeconds / 60)} min · {event._count.participants} registered</p>
+          <p className="mt-2 text-sm text-neutral-500">{event.division} cup · Hosted by {event.facilitator.fullName}</p>
+          <p className="mt-4 text-sm text-neutral-600">{event.questionCount} questions · {event.durationSeconds}s · {event._count.participants} registered</p>
           {event.scheduledAt && <p className="mt-2 text-xs text-neutral-500">Scheduled: {new Date(event.scheduledAt).toLocaleString('en-GB', { timeZone: 'UTC' })} UTC</p>}
         </Link>)}</div> :
         <div className="mt-10 rounded-2xl border bg-white p-8"><h2 className="text-xl font-bold">No competitions available yet</h2><p className="mt-2 text-neutral-600">When facilitators open registration, their events will appear here.</p></div>}

@@ -1,3 +1,4 @@
+import {TeamProfile} from '../club/studio';
 import Link from 'next/link';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
@@ -35,5 +36,6 @@ export default async function ProfilePage() {
       <div className="mt-8 rounded-xl bg-neutral-50 p-5"><h2 className="font-bold">Your challenge invitation ID</h2><p className="mt-2 text-sm text-neutral-600">Share this ID only with someone you want to challenge. They can paste it into the challenge invitation form.</p><CopyStudentId id={p.id}/></div>
       {error && <p role="status" className="mt-4 text-sm text-amber-700">{error} Showing your basic account information.</p>}
     </div>
+    <TeamProfile school={profile?.school} level={profile?.level}/>
   </main>;
 }
