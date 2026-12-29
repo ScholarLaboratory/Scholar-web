@@ -10,15 +10,44 @@ function gradeList(current,options=gradeNames){return options.map(g=>'<option '+
 function studentField(level){
  return '<label>My class or exam track<select name="student" required><option value="">Choose your class</option>'+gradeList(level)+'</select></label>'
 }
+function focusLabel(item){
+ return item.topic?' · '+[item.term,item.topic,item.level||item.difficulty].map(esc).join(' · '):''
+}
 function selector(){
- return studentField(profile?.me.grade)+'<label>Question standard<select name="grade" required></select></label><label>Subject group<select name="group"></select></label><label>Subject<select name="subject" required></select></label><small>Original revision questions. WAEC and JAMB tracks are practice, not official past papers.</small>'
+ return studentField(profile?.me.grade)+'<label>Question standard<select name="grade" required></select></label><label>Subject group<select name="group"></select></label><label>Subject<select name="subject" required></select></label><label><span data-period>Term</span><select required name="term"></select></label><label>Topic<select required name="topic"></select></label><label>Difficulty<select name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Expert</option></select></label><div class="team" data-guide aria-live="polite"></div><small>Original revision questions. WAEC and JAMB tracks are practice, not official past papers.</small>'
 }
 function bindPicker(f,topic){
  const {student,grade,group,subject}=f.elements;
+ const {term,topic:unit,level}=f.elements;
+ const entry=()=>outline[grade.value]?.[subject.value];
+ function guide(){
+ const info=entry(),box=f.querySelector('[data-guide]');
+ if(!info){box.textContent='Choose your class to see topics.';return}
+ const numeric=subject.value==='Mathematics';
+ const goals=numeric?['Practise a calculation','Solve with larger values','Calculate and adjust the answer','Apply a second formula']:['Recall key ideas','Interpret definitions','Match two ideas in order','Check for incorrect pairings'];
+ const source=info.library?'General revision · Topics are shared across classes and terms.':info.url?'Suggested term · <a target="_blank" rel="noopener" href="'+info.url+'">Compare Lagos scheme ↗</a>':'Exam revision · Original practice';
+ const year=grade.value.replace('JSS','jss_').replace(/^SS/,'sss_');
+ const doc=(numeric||subject.value==='Biology')&&/_[12]$/.test(year)?' · <a target="_blank" rel="noopener" href="https://lmis.nerdcportals.com.ng/viewer/'+year+'/'+(numeric?2:6)+'">NERDC curriculum ↗</a>':'';
+ box.innerHTML='<strong>'+esc(unit.value)+'</strong><p>'+goals[level.selectedIndex]+'</p><small>'+source+doc+'</small>'
+ }
+ function topics(){
+ unit.innerHTML=(entry()?.terms[term.value]||[]).map(t=>'<option>'+esc(t)+'</option>').join('');
+ guide()
+ }
+ function terms(){
+ f.querySelector('[data-period]').textContent=['WAEC','JAMB'].includes(grade.value)?'Revision block':'Term';
+ term.innerHTML=Object.keys(entry()?.terms||{}).map(t=>'<option>'+esc(t)+'</option>').join('');
+ topics()
+ }
+ subject.onchange=terms;term.onchange=topics;unit.onchange=level.onchange=guide;
  function subjects(){
  const list=catalog[grade.value]||[];
- subject.innerHTML=list.filter(([,g])=>!group.value||g===group.value).map(([n])=>'<option>'+n+'</option>').join('');
+ subject.innerHTML=list.filter(([,g])=>!group.value||g===group.value).map(([n])=>{
+ const alias=({'Basic Science':'Intermediate Science','Computer Science':'Digital Technologies','Financial Accounting':'Accounting','English Language':grade.value.startsWith('JSS')?'English Studies':''})[n];
+ return '<option value="'+esc(n)+'">'+esc(n)+(alias?' / '+alias:'')+'</option>'
+ }).join('');
  if(topic&&Array.from(subject.options).some(o=>o.value===topic))subject.value=topic;
+ terms();
  }
  function groups(){
  group.innerHTML='<option value="">All subject groups</option>'+[...new Set((catalog[grade.value]||[]).map(pair=>pair[1]))].map(g=>'<option>'+esc(g)+'</option>').join('');
@@ -59,7 +88,7 @@ async function show(section,params){
  const rounds=history.slice(0,20).filter(r=>r.subject===name);
  return {name,accuracy:rounds.reduce((s,r)=>s+r.points,0)/rounds.reduce((s,r)=>s+r.total,0)}
  }).filter(r=>r.accuracy<1).sort((a,b)=>a.accuracy-b.accuracy)[0];
- const list=history.slice(0,10).map(r=>'<div class="line"><b>'+esc(r.subject)+' · '+modes[r.mode]+'</b><span>'+r.points+'/'+r.total+' &nbsp; <b>+'+r.points*10+' XP</b></span></div>').join('')||'<p>Play your first round to see results here.</p>';
+ const list=history.slice(0,10).map(r=>'<div class="line"><b>'+esc(r.subject)+focusLabel(r)+' · '+modes[r.mode]+'</b><span>'+r.points+'/'+r.total+' &nbsp; <b>+'+r.points*10+' XP</b></span></div>').join('')||'<p>Play your first round to see results here.</p>';
  if(section==='profile'){
  app.innerHTML=hero('Your profile',playerTag(me),'This guest profile is saved in this browser. Use a nickname and avoid personal details.')+
  '<div class="grid"><section><h2>Nickname</h2><form id="rename">'+studentField(me.grade)+'<label>Visible on the leaderboard<input name="alias" minlength="2" maxlength="24" required value="'+esc(me.alias)+'"></label><button class="primary">Save nickname</button></form><p style="margin-top:15px">Clearing browser data removes your access to this guest profile.</p><a href="#review">Facilitator access</a></section><section><h2>Recent rounds</h2>'+list+'</section></div>';
@@ -107,7 +136,7 @@ async function feed(filter){
  if(!list.length)$('posts').innerHTML='<section>No posts here yet.</section>';
  for(const p of list){
  const el=document.createElement('section'),mine=p.author===me.id;
- el.innerHTML='<div class="row"><strong>'+esc(p.alias)+' · '+p.author.slice(0,4)+'</strong><span class="tag">'+esc(p.subject)+' · '+(p.grade||'Mixed')+' · '+p.status+'</span></div><p style="white-space:pre-wrap">'+esc(p.body)+'</p>'+
+ el.innerHTML='<div class="row"><strong>'+esc(p.alias)+' · '+p.author.slice(0,4)+'</strong><span class="tag">'+esc(p.subject)+focusLabel(p)+' · '+(p.grade||'Mixed')+' · '+p.status+'</span></div><p style="white-space:pre-wrap">'+esc(p.body)+'</p>'+
  (p.count?'<p><b>'+p.count+' questions · '+p.difficulty+'</b> · '+(p.rating?'★ '+p.rating:'Unrated')+'</p>':'')+
  (staff?p.cards.map(q=>'<div class="team"><strong>'+esc(q[0])+'</strong><p>'+q.slice(1,5).map((o,i)=>(q[5]===i?'✓ ':'')+esc(o)).join(' · ')+'</p>'+esc(q[6])+'</div>').join(''):'');
  const bar=document.createElement('div');bar.className='quick';el.append(bar);
@@ -130,12 +159,12 @@ async function feed(filter){
 function studio(){
  draft=[];
  app.innerHTML=hero('Create & share','Question studio','Write a study post, add questions or import a CSV file. A facilitator checks each submission before it goes live.')+
- '<section><form id="editor"><div class="grid">'+selector()+'<label>Difficulty<select name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Expert</option></select></label></div><label>Study post or set introduction<textarea name="body" required minlength="8" maxlength="800" placeholder="Share a study tip or describe your quiz…"></textarea></label><p>Academic topics only. Leave out names, contact information and links.</p><div class="quick"><button type="button" id="add">＋ Add question</button><a class="btn" download="questions.csv" id="sample">Sample CSV ↓</a></div><details><summary>Facilitator AI drafts</summary><p>Requires a facilitator key and a configured AI provider. Review generated questions before submitting.</p><label>Facilitator key<input id="aiKey" type="password" autocomplete="off"></label><button type="button" id="ai">Draft 5 questions</button></details><label>Import up to 20 questions<input type="file" id="csv" accept=".csv"></label><div id="cards"></div><button class="primary">Submit for review →</button></form></section>';
+ '<section><form id="editor"><div class="grid">'+selector()+'</div><label>Study post or set introduction<textarea name="body" required minlength="8" maxlength="800" placeholder="Share a study tip or describe your quiz…"></textarea></label><p>Academic topics only. Leave out names, contact information and links.</p><div class="quick"><button type="button" id="add">＋ Add question</button><a class="btn" download="questions.csv" id="sample">Sample CSV ↓</a></div><details><summary>Facilitator AI drafts</summary><p>Requires a facilitator key and a configured AI provider. Review generated questions before submitting.</p><label>Facilitator key<input id="aiKey" type="password" autocomplete="off"></label><button type="button" id="ai">Draft 5 questions</button></details><label>Import up to 20 questions<input type="file" id="csv" accept=".csv"></label><div id="cards"></div><button class="primary">Submit for review →</button></form></section>';
  bindPicker($('editor'));
  $('ai').onclick=async e=>{
  const b=e.target;b.disabled=true;b.textContent='Drafting…';
  try{if(draft.length>15)throw Error('Make space for five questions.');
- const editor=$('editor'),r=await api('draft',{grade:editor.grade.value,subject:editor.subject.value,level:editor.level.value,pin:$('aiKey').value});
+ const editor=$('editor'),r=await api('draft',{grade:editor.grade.value,subject:editor.subject.value,term:editor.term.value,topic:editor.topic.value,level:editor.level.value,pin:$('aiKey').value});
  draft.push(...r.cards);editCards();toast('Check all answers before submitting.')}
  catch(err){toast(err.message)}finally{b.disabled=false;b.textContent='Draft 5 questions'}
  };

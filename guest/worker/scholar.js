@@ -19,10 +19,11 @@ async function scholar(db,d,me,env){
  const rows=async(q,...args)=>(await sql(q,...args).all()).results;
  switch(d.action){
  case 'draft':{
+ if(d.term!==undefined||d.topic!==undefined)requireThat(validChoice(d),'Choose a valid topic.');
  if(!await moderator(d.pin))throw Error('Enter your private facilitator key.');
  if(!env.OPENAI_API_KEY)throw Error('AI drafting is not configured here. Type questions or upload a CSV.');
  requireThat((available(d.subject,d.grade)||(!d.grade&&Object.hasOwn(banks,d.subject)))&&['Beginner','Intermediate','Advanced','Expert'].includes(d.level),'Choose a subject and level.');
- const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-4.1-mini',store:false,max_completion_tokens:2500,response_format:{type:'json_object'},messages:[{role:'user',content:'Create five original Nigerian '+d.grade+' level '+d.subject+' questions at '+d.level+' level. Return JSON with cards, an array of 5 arrays formatted [question, option A, option B, option C, option D, zero-based integer correct index, explanation]. Exactly one choice is correct.'}]})});
+ const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-4.1-mini',store:false,max_completion_tokens:2500,response_format:{type:'json_object'},messages:[{role:'user',content:'Create five original Nigerian '+d.grade+' level '+d.subject+' '+(d.topic?d.term+' on '+d.topic:'')+' questions at '+d.level+' level. Return JSON with cards, an array of 5 arrays formatted [question, option A, option B, option C, option D, zero-based integer correct index, explanation]. Exactly one choice is correct.'}]})});
  if(!response.ok)throw Error('AI drafting unavailable. Please try again later.');
  const {cards}=JSON.parse((await response.json()).choices[0].message.content);
  requireThat(Array.isArray(cards)&&cards.length===5&&cards.every(c=>Array.isArray(c)&&c.length===7&&[0,1,2,3].includes(c[5])),'Check AI configuration and retry.');
@@ -48,6 +49,7 @@ async function scholar(db,d,me,env){
  return {board,me}
  }
  case 'publish':{
+ if(d.term!==undefined||d.topic!==undefined)requireThat(validChoice(d),'Choose a valid topic.');
  if(me.grade)requireThat(allowed(me.grade,d.grade),'Select a level compatible with your student class.');
  requireThat((available(d.subject,d.grade)||(!d.grade&&Object.hasOwn(banks,d.subject)))&&['Beginner','Intermediate','Advanced','Expert'].includes(d.level),'Choose a topic and difficulty.');
  const body=String(d.body||'').trim();
@@ -58,7 +60,7 @@ async function scholar(db,d,me,env){
  }
  const recent=await sql('SELECT count(*) n FROM posts WHERE author=? AND created>?',uid,now-3600000).first();
  requireThat(recent.n<20,'Please wait before posting again.');
- await sql("INSERT INTO posts(id,author,subject,body,difficulty,cards,status,created,grade) VALUES(?,?,?,?,?,?,'pending',?,?)",crypto.randomUUID(),uid,d.subject,body,d.level,JSON.stringify(d.cards),now,d.grade||null).run();
+ await sql("INSERT INTO posts(id,author,subject,body,difficulty,cards,status,created,grade,term,topic) VALUES(?,?,?,?,?,?,'pending',?,?,?,?)",crypto.randomUUID(),uid,d.subject,body,d.level,JSON.stringify(d.cards),now,d.grade||null,d.term||null,d.topic||null).run();
  return {ok:true}
  }
  case 'review':{
@@ -91,6 +93,6 @@ async function scholar(db,d,me,env){
 async function award(db,id,s){
  const qs=s.cards||s.ids.map(i=>banks[s.subject][i]);
  const finished=Math.min(Date.now(),s.end);
- const records=s.teams.flatMap(t=>t.players.filter(p=>p.uid).map(p=>db.prepare('INSERT OR IGNORE INTO results(room,player,subject,mode,points,total,finished,grade) VALUES(?,?,?,?,?,?,?,?)').bind(id,p.uid,s.subject,s.mode||'team',p.answers.filter((a,i)=>a===qs[i][5]).length,qs.length,finished,s.grade||null)));
+ const records=s.teams.flatMap(t=>t.players.filter(p=>p.uid).map(p=>db.prepare('INSERT OR IGNORE INTO results(room,player,subject,mode,points,total,finished,grade,term,topic,difficulty) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(id,p.uid,s.subject,s.mode||'team',p.answers.filter((a,i)=>a===qs[i][5]).length,qs.length,finished,s.grade||null,s.term||null,s.topic||null,s.level||null)));
  if(records.length)await db.batch(records)
 }

@@ -1,3 +1,4 @@
+import {generate,validChoice} from './engine.js';
 const banks={
 'Maths':[
 ['What is 15% of 240?','24','36','30','48',1,'10% is 24 and 5% is 12. Add these to get 36.'],
@@ -49,7 +50,7 @@ function view(s,key,now){
  requireThat(me,'This player session is unavailable.');
  const own=s.teams.find(t=>t.players.includes(me)),stage=phase(s,now),done=stage==='results',host=s.host===key;
  const qs=s.cards||s.ids.map(i=>banks[s.subject][i]);
- return {grade:s.grade,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
+ return {grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
  ...(stage==='lobby'?{teamCode:own.code,...(host?{captainCode:s.captain}:{})}:{}),
  questions:done?qs:stage==='live'?qs.map(q=>q.slice(0,5)):[],
  answers:me.answers,chat:stage==='live'?own.chat:[],
@@ -70,13 +71,19 @@ export async function game(db,d){
  if(d.setId){
  const set=await sql("SELECT * FROM posts WHERE id=? AND status='approved' AND cards<>'[]'",d.setId).first();
  requireThat(set,'This set is unavailable.');
- cards=shuffled(JSON.parse(set.cards));d.subject=set.subject;d.grade=set.grade
+ cards=shuffled(JSON.parse(set.cards));d.subject=set.subject;d.grade=set.grade;d.term=set.term;d.topic=set.topic;d.level=set.difficulty
  }
  if(d.grade){
  requireThat(allowed(d.student,d.grade),'Choose a compatible class in Profile before playing this level.');
- if(!cards)cards=deck(d.subject,d.grade,[3,5,8].includes(d.count)?d.count:5)
+ if(!cards){
+ const count=[3,5,8].includes(d.count)?d.count:5;
+ if(d.term!==undefined||d.topic!==undefined||d.level!==undefined){
+ requireThat(validChoice(d),'Select a topic for this class and term.');
+ cards=generate(d,count)
+ }else cards=deck(d.subject,d.grade,count)
  }
- const s={grade:d.grade,mode,cards,subject:d.subject,duration:d.duration,host:key,captain:code(),teams:[],ids:cards?cards.map((_,i)=>i):shuffled([0,1,2,3,4,5,6,7]).slice(0,[3,5,8].includes(d.count)?d.count:5)};
+ }
+ const s={...(cards?{term:d.term,topic:d.topic,level:d.level}:{}),grade:d.grade,mode,cards,subject:d.subject,duration:d.duration,host:key,captain:code(),teams:[],ids:cards?cards.map((_,i)=>i):shuffled([0,1,2,3,4,5,6,7]).slice(0,[3,5,8].includes(d.count)?d.count:5)};
  enter(s,team(s,d),d,key);
  if(mode==='solo'){s.start=now;s.end=now+s.duration*1000}
  await db.batch([sql('DELETE FROM rooms WHERE expires<=?',now),sql('INSERT INTO rooms VALUES(?,0,?,?)',id,JSON.stringify(s),now+86400000),...[s.captain,s.teams[0].code].map(c=>sql('INSERT INTO invites VALUES(?,?)',c,id))]);
@@ -95,7 +102,7 @@ export async function game(db,d){
  const existing=s.teams.find(t=>t.code===c);
  requireThat(stage==='lobby'&&(captain||existing),'This invitation is closed.');
  requireThat(s.mode!=='duel'||(captain&&s.teams.length===1),'Both duel places are taken.');
- if(d.action==='inspect')return {grade:s.grade,mode:s.mode||'team',captain,team:existing?.name,subject:s.subject};
+ if(d.action==='inspect')return {grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||'team',captain,team:existing?.name,subject:s.subject};
  requireThat(!s.grade||allowed(d.student,s.grade),'This match is for '+s.grade+'. Choose a room that matches your class.');
  const t=captain?team(s,d):existing;
  if(captain)add=t.code;

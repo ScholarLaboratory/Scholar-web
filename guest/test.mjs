@@ -31,6 +31,7 @@ console.log('4 players, 2 teams, shared clock, invites, chat privacy and scoring
 import worker from './dist/server/index.js';
 sql.exec(readFileSync('drizzle/0001_scholar.sql','utf8'));
 sql.exec(readFileSync('drizzle/0002_grade.sql','utf8'));
+sql.exec(readFileSync('drizzle/0003_focus.sql','utf8'));
 const one=crypto.randomUUID(),two=crypto.randomUUID();
 async function invoke(guest,action,params={}){
  const response=await worker.fetch(new Request('https://scholar.example/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({guest,action,...params})}),{DB:db});
@@ -85,3 +86,32 @@ assert.equal(junior.questions.length,5);
 for(let i=0;i<5;i++)await invoke(one,'answer',{...junior.session,q:i,answer:0});
 assert.equal((await invoke(one,'leaders',{grade:'JSS2'})).board.length,1);
 console.log('Subject pools, JSS2 and JAMB match boundaries and grade leaderboard passed.');
+import {outline,generate} from './worker/engine.js';
+let checks=0;
+for(const [grade,subjects] of Object.entries(outline))
+ for(const [subject,info] of Object.entries(subjects))
+  for(const [term,topics] of Object.entries(info.terms))
+   for(const topic of topics)
+    for(const level of ['Beginner','Intermediate','Advanced','Expert']){
+     const selection={grade,subject,term,topic,level};
+     const questions=generate(selection,8);
+     assert.equal(new Set(questions.map(q=>q[0])).size,8,JSON.stringify(selection));
+     for(const q of questions){
+      assert.equal(new Set(q.slice(1,5)).size,4,JSON.stringify([selection,q]));
+      assert(q[5]>=0&&q[5]<4&&q[6]);
+     }
+     checks++
+    }
+const focus={...exam,grade:'JSS2',subject:'Mathematics',term:'Term 2',topic:'Linear equations',level:'Advanced',count:3};
+for(const invalid of [{term:'Term 3'},{topic:'Integration'},{level:'Invalid'}])
+ await assert.rejects(invoke(one,'create',{...focus,...invalid}),/topic/);
+const match=await invoke(one,'create',focus);
+assert.equal((await invoke(two,'inspect',{code:match.teamCode})).topic,focus.topic);
+const practice=await invoke(one,'create',{...focus,mode:'solo'});
+assert(practice.questions.every(q=>JSON.stringify(q).includes('Solve')));
+for(let i=0;i<3;i++)await invoke(one,'answer',{...practice.session,q:i,answer:0});
+const record=(await invoke(one,'profile')).history.find(r=>r.topic===focus.topic);
+assert.equal(record.difficulty,focus.level);
+await invoke(one,'publish',{...focus,body:'Algebra practice',cards});
+assert.equal((await invoke(one,'feed',{filter:'mine'})).list.find(p=>p.topic===focus.topic).term,focus.term);
+console.log(checks,'selections passed, including invite, history and studio metadata.');

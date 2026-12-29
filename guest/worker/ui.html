@@ -48,7 +48,7 @@ async function route(){
  clearInterval(poll);if(location.hash!=='#review')pin='';state=null;index=0;session={};serial++;last=serial;
  const params=new URLSearchParams(location.hash.slice(1));const code=params.get('invite'),id=params.get('room');
  try{
- menu('team');if(code){let v=await api('inspect',{code});profile=await api('profile');app.innerHTML='<section><span class="tag">'+esc(v.subject)+' · '+(v.grade||'Mixed')+' · Invitation</span><h1>'+(v.mode==='duel'?'Accept a duel':v.captain?'Captain a rival team':'Join '+esc(v.team))+'</h1><form id="join">'+fields(v.captain&&v.mode!=='duel')+studentField(profile.me.grade)+'<button class="primary">'+(v.mode==='duel'?'Accept':v.captain?'Create team':'Join team')+' →</button></form></section>';$('join').elements.name.value=profile.me.alias;$('join').onsubmit=async e=>{e.preventDefault();try{await form(e,'join',code)}catch(error){toast(error.message)}};return}
+ menu('team');if(code){let v=await api('inspect',{code});profile=await api('profile');app.innerHTML='<section><span class="tag">'+esc(v.subject)+focusLabel(v)+' · '+(v.grade||'Mixed')+' · Invitation</span><h1>'+(v.mode==='duel'?'Accept a duel':v.captain?'Captain a rival team':'Join '+esc(v.team))+'</h1><form id="join">'+fields(v.captain&&v.mode!=='duel')+studentField(profile.me.grade)+'<button class="primary">'+(v.mode==='duel'?'Accept':v.captain?'Create team':'Join team')+' →</button></form></section>';$('join').elements.name.value=profile.me.alias;$('join').onsubmit=async e=>{e.preventDefault();try{await form(e,'join',code)}catch(error){toast(error.message)}};return}
  if(id){session={id,key:storage.getItem('room:'+id)};await act('state');if(state&&state.stage!=='results')poll=setInterval(()=>{if(!document.hidden)act('state')},1800);return}
  const page=location.hash.slice(1).split('&')[0]||'home';
  await show(page==='join'?'team':page,params)
@@ -71,7 +71,7 @@ function roster(done){
 }
 function render(){
  const s=state;
- const head='<section class="hero"><div><span class="tag">'+esc(s.subject)+' · '+(s.grade||'Mixed')+' · '+s.duration/60+' min · '+esc(s.name)+'</span><h2>'+esc(s.team)+'</h2></div><div class="clock" id="clock"></div></section>';
+ const head='<section class="hero"><div><span class="tag">'+esc(s.subject)+focusLabel(s)+' · '+(s.grade||'Mixed')+' · '+s.duration/60+' min · '+esc(s.name)+'</span><h2>'+esc(s.team)+'</h2></div><div class="clock" id="clock"></div></section>';
  if(s.stage==='lobby'){
  if(s.mode==='duel'){
  app.innerHTML=head+(s.host&&s.teams.length===1?box('Opponent',s.captainCode,'Send this invitation to one friend.'):'')+'<section><h2>Duel lobby</h2>'+roster(false)+(s.host?'<button id="begin" class="primary" '+(s.teams.length<2?'disabled':'')+'>Start duel</button>':'Waiting for your host to start…')+'</section>';

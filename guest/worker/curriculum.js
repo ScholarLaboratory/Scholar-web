@@ -1,6 +1,6 @@
 // Original revision prompts. The first eight pairs are core concepts, followed
 // by extension/application prompts. Each pair is unique within its subject.
-const curriculum={};
+export const curriculum={};
 function add(group,name,range,source){
  const pairs=source.split(';').map(line=>line.split('|'));
  if(pairs.length<8||pairs.some(p=>p.length!==2)||new Set(pairs.map(p=>p[0])).size!==pairs.length)throw Error('Check '+name);
@@ -80,7 +80,7 @@ export function deck(subject,grade,count){
  return [stem,...options,options.indexOf(a),term+' — '+meaning+'.']
  })
 }
-function mixCards(array){
+export function mixCards(array){
  for(let i=array.length-1;i>0;i--){
  const j=Math.floor(Math.random()*(i+1));
  [array[i],array[j]]=[array[j],array[i]];
