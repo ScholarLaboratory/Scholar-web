@@ -25,7 +25,7 @@ function bindPicker(f,topic){
  if(!info){box.textContent='Choose your class to see topics.';return}
  const numeric=subject.value==='Mathematics';
  const goals=numeric?['Practise a calculation','Solve with larger values','Calculate and adjust the answer','Apply a second formula']:['Recall key ideas','Interpret definitions','Match two ideas in order','Check for incorrect pairings'];
- const source=info.library?'General revision · Topics are shared across classes and terms.':info.url?'Suggested term · <a target="_blank" rel="noopener" href="'+info.url+'">Compare Lagos scheme ↗</a>':'Exam revision · Original practice';
+ const source=info.exam?'Exam revision · Original practice':info.url?'Suggested term · <a target="_blank" rel="noopener" href="'+info.url+'">Compare Lagos scheme ↗</a>':'Suggested term · Check your school’s scheme of work';
  const year=grade.value.replace('JSS','jss_').replace(/^SS/,'sss_');
  const doc=(numeric||subject.value==='Biology')&&/_[12]$/.test(year)?' · <a target="_blank" rel="noopener" href="https://lmis.nerdcportals.com.ng/viewer/'+year+'/'+(numeric?2:6)+'">NERDC curriculum ↗</a>':'';
  box.innerHTML='<strong>'+esc(unit.value)+'</strong><p>'+goals[level.selectedIndex]+'</p><small>'+source+doc+'</small>'
@@ -159,12 +159,20 @@ async function feed(filter){
 function studio(){
  draft=[];
  app.innerHTML=hero('Create & share','Question studio','Write a study post, add questions or import a CSV file. A facilitator checks each submission before it goes live.')+
- '<section><form id="editor"><div class="grid">'+selector()+'</div><label>Study post or set introduction<textarea name="body" required minlength="8" maxlength="800" placeholder="Share a study tip or describe your quiz…"></textarea></label><p>Academic topics only. Leave out names, contact information and links.</p><div class="quick"><button type="button" id="add">＋ Add question</button><a class="btn" download="questions.csv" id="sample">Sample CSV ↓</a></div><details><summary>Facilitator AI drafts</summary><p>Requires a facilitator key and a configured AI provider. Review generated questions before submitting.</p><label>Facilitator key<input id="aiKey" type="password" autocomplete="off"></label><button type="button" id="ai">Draft 5 questions</button></details><label>Import up to 20 questions<input type="file" id="csv" accept=".csv"></label><div id="cards"></div><button class="primary">Submit for review →</button></form></section>';
+ '<section><form id="editor"><div class="grid">'+selector()+'</div><label>Study post or set introduction<textarea name="body" required minlength="8" maxlength="800" placeholder="Share a study tip or describe your quiz…"></textarea></label><p>Academic topics only. Leave out names, contact information and links.</p><div class="quick"><button type="button" id="add">＋ Add question</button><a class="btn" download="questions.csv" id="sample">Sample CSV ↓</a></div><details><summary>Facilitator AI drafts</summary><p>Draft five questions for the selected class, subject, term, topic and difficulty. Check every answer before submitting. Only enter your facilitator key here.</p><label>Facilitator key<input id="aiKey" type="password" autocomplete="off"></label><button type="button" id="ai">Draft 5 questions</button></details><label>Import up to 20 questions<input type="file" id="csv" accept=".csv"></label><div id="cards"></div><button class="primary">Submit for review →</button></form></section>';
  bindPicker($('editor'));
+ if(!profile.aiReady){
+ $('ai').disabled=true;
+ $('ai').textContent='AI setup pending';
+ $('aiKey').disabled=true;
+ $('ai').closest('details').querySelector('p').textContent='AI drafting needs a server API key. You can still add questions or upload a CSV.'
+ }
  $('ai').onclick=async e=>{
  const b=e.target;b.disabled=true;b.textContent='Drafting…';
  try{if(draft.length>15)throw Error('Make space for five questions.');
  const editor=$('editor'),r=await api('draft',{grade:editor.grade.value,subject:editor.subject.value,term:editor.term.value,topic:editor.topic.value,level:editor.level.value,pin:$('aiKey').value});
+ const seen=new Set(draft.map(c=>c[0].trim().toLowerCase()));
+ if(r.cards.some(c=>seen.has(c[0].trim().toLowerCase())))throw Error('A question was repeated. Please draft again.');
  draft.push(...r.cards);editCards();toast('Check all answers before submitting.')}
  catch(err){toast(err.message)}finally{b.disabled=false;b.textContent='Draft 5 questions'}
  };

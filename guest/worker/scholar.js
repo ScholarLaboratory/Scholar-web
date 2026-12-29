@@ -1,3 +1,4 @@
+function validCard(c){return Array.isArray(c)&&c.length===7&&[0,1,2,3].includes(c[5])&&[0,1,2,3,4,6].every(i=>typeof c[i]==='string'&&c[i].trim().length>0&&c[i].length<=500)&&new Set(c.slice(1,5).map(v=>v.trim().toLowerCase())).size===4}
 async function moderator(pin){
  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(pin||'')));
  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')===staffDigest
@@ -19,14 +20,31 @@ async function scholar(db,d,me,env){
  const rows=async(q,...args)=>(await sql(q,...args).all()).results;
  switch(d.action){
  case 'draft':{
- if(d.term!==undefined||d.topic!==undefined)requireThat(validChoice(d),'Choose a valid topic.');
+ requireThat(validChoice(d),'Choose a valid class, term, topic and difficulty.');
  if(!await moderator(d.pin))throw Error('Enter your private facilitator key.');
  if(!env.OPENAI_API_KEY)throw Error('AI drafting is not configured here. Type questions or upload a CSV.');
- requireThat((available(d.subject,d.grade)||(!d.grade&&Object.hasOwn(banks,d.subject)))&&['Beginner','Intermediate','Advanced','Expert'].includes(d.level),'Choose a subject and level.');
- const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({model:'gpt-4.1-mini',store:false,max_completion_tokens:2500,response_format:{type:'json_object'},messages:[{role:'user',content:'Create five original Nigerian '+d.grade+' level '+d.subject+' '+(d.topic?d.term+' on '+d.topic:'')+' questions at '+d.level+' level. Return JSON with cards, an array of 5 arrays formatted [question, option A, option B, option C, option D, zero-based integer correct index, explanation]. Exactly one choice is correct.'}]})});
- if(!response.ok)throw Error('AI drafting unavailable. Please try again later.');
+ const demand={
+ Beginner:'Recognise key ideas using simple language.',
+ Intermediate:'Apply one idea in a familiar example.',
+ Advanced:'Combine ideas and reason through two steps.',
+ Expert:'Analyse unfamiliar examples or diagnose a misconception, staying within the class syllabus.'
+ };
+ const block=Object.keys(outline[d.grade][d.subject].terms).indexOf(d.term);
+ const unit=topicsFor(d.grade,d.subject,block).find(u=>u.topic===d.topic);
+ const anchors=unit.pairs?.map(pair=>pair[0]).join(', ')||d.topic;
+ const prompt='Create five distinct original Nigerian secondary school practice questions. '+
+ [d.grade,d.subject,d.term,d.topic,d.level].join(' / ')+'. '+demand[d.level]+
+ ' Focus on '+anchors+'. Use Nigerian examples where appropriate. Avoid official exam claims. '+
+ 'Return JSON with cards, an array of 5 arrays formatted [question, option A, option B, option C, option D, zero-based integer correct index, explanation]. Exactly one choice is correct. Each text field must be under 500 characters.';
+ const response=await fetch('https://api.openai.com/v1/chat/completions',{
+ method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},
+ body:JSON.stringify({model:'gpt-4.1-mini',store:false,max_completion_tokens:2500,
+ response_format:{type:'json_object'},messages:[{role:'user',content:prompt}]})
+ });
+ if(!response.ok)throw Error('AI drafting unavailable. Check API access, billing and usage limits.');
  const {cards}=JSON.parse((await response.json()).choices[0].message.content);
- requireThat(Array.isArray(cards)&&cards.length===5&&cards.every(c=>Array.isArray(c)&&c.length===7&&[0,1,2,3].includes(c[5])),'Check AI configuration and retry.');
+ requireThat(Array.isArray(cards)&&cards.length===5&&cards.every(validCard)&&
+ new Set(cards.map(c=>c[0].trim().toLowerCase())).size===5,'Invalid or repeated questions. Please draft again.');
  return {cards}
  }
  case 'profile':{
@@ -35,7 +53,7 @@ async function scholar(db,d,me,env){
  const days=await rows('SELECT CAST(finished/86400000 AS INTEGER) day,sum(points) hits FROM results WHERE player=? GROUP BY day ORDER BY day DESC LIMIT 366',uid);
  const today=Math.floor(now/86400000),hits=days[0]?.day===today?days[0].hits:0;
  let streak=0;while(days[streak]?.day===Math.min(today,days[0]?.day)-streak&&days[0]?.day>=today-1)streak++;
- return {me,history,stats,streak,hits}
+ return {me,history,stats,streak,hits,aiReady:!!env.OPENAI_API_KEY}
  }
  case 'grade':{
  requireThat(grades.includes(d.grade),'Select a class.');
@@ -56,7 +74,7 @@ async function scholar(db,d,me,env){
  requireThat(body.length>=8&&body.length<=800,'Write 8–800 characters.');
  requireThat(Array.isArray(d.cards)&&d.cards.length<=20,'Supply up to 20 questions.');
  for(const c of d.cards){
- requireThat(Array.isArray(c)&&c.length===7&&[0,1,2,3].includes(c[5])&&[0,1,2,3,4,6].every(i=>typeof c[i]==='string'&&c[i].trim().length>0&&c[i].length<=500)&&new Set(c.slice(1,5).map(v=>v.trim().toLowerCase())).size===4,'Every question needs four distinct choices, a correct letter and an explanation.')
+ requireThat(validCard(c),'Every question needs four distinct choices, a correct letter and an explanation.')
  }
  const recent=await sql('SELECT count(*) n FROM posts WHERE author=? AND created>?',uid,now-3600000).first();
  requireThat(recent.n<20,'Please wait before posting again.');

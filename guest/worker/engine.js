@@ -195,8 +195,6 @@ Sound devices|Alliteration:repeated initial consonant sounds|Assonance:repeated 
 Tragedy|Hubris:excessive pride|Hamartia:tragic error|Catharsis:release of emotion in the audience|Peripeteia:reversal of fortune
 Narrative techniques|Flashback:return to an earlier event|Foreshadowing:hint about a later event|Suspense:uncertainty about what happens next|Climax:point of greatest tension
 Genre revision|Elegy:poem mourning a death|Ode:lyric poem of praise|Sonnet:traditional fourteen-line poem|Epic:long narrative poem about heroic deeds`)
-// The supplementary library groups legacy revision cards by concept.
-// It is available across terms and never presented as a verified teaching sequence.
 const strands=`
 Basic Technology:Hand tools|Drawing and workshop tools|Machines and safety
 Social Studies:Community life|Society and environment|Social change
@@ -234,25 +232,498 @@ Health Education:Disease prevention|Nutrition and disease|Personal health
 Textiles:Fabric construction|Weaving and dyeing|Fibres and finishing
 History of Nigeria:Places|Early history and independence|Key dates
 `.trim().split('\n');
-for(const row of strands){
- const [name,titles]=row.split(':');
- units[name]={library:titles.split('|').map((topic,i)=>({topic,pairs:curriculum[name].pairs.slice(i*4,i*4+4)}))}
+const inheritedTitles=new Map(strands.map(row=>row.split(':')));
+// A subject heading is followed by three rows per year. Numeric rows reuse
+// four related cards from that subject's original bank at the indicated index.
+function registerSequences(text){
+ let subject,offset;
+ for(const line of text.trim().split('\n')){
+ if(inheritedTitles.has(line)){
+ subject=line;
+ offset=available(subject,'JSS1')?0:3;
+ units[subject]={};
+ continue
+ }
+ const year=grades[offset];
+ const list=units[subject][year]??=[];
+ const [name,...items]=line.split('|');
+ const block=Number(name);
+ const topic=items.length?name:inheritedTitles.get(subject).split('|')[block];
+ const pairs=items.length?items.map(item=>{
+ const split=item.indexOf(' ');
+ return [item.slice(0,split).replaceAll('-',' '),item.slice(split+1)]
+ }):curriculum[subject].pairs.slice(block*4,block*4+4);
+ if(!topic||pairs.length!==4||pairs.some(p=>!p[0]||!p[1]))throw Error(subject+' '+line);
+ list.push({topic,pairs});
+ if(list.length===3)offset++;
+ }
 }
-function topicsFor(grade,subject,index){
+registerSequences(`
+Basic Technology
+Workshop safety|Goggles eye protection|Apron clothing protection|Gloves hand protection|Boots foot protection
+Building materials|Cement binder in concrete|Sand fine aggregate|Gravel coarse aggregate|Timber sawn wood
+0
+Material properties|Ductility drawing into wire|Malleability hammering into sheets|Elasticity returning to original shape|Hardness resisting scratches
+1
+2
+Wood processing|Felling cutting down trees|Conversion sawing logs into boards|Seasoning reducing moisture|Preservation preventing decay
+Building parts|Foundation transfers loads to ground|Roof shelters from rain|Lintel spans doorway|Damp-proof-course blocks rising moisture
+Circuit components|Switch opens circuit|Cell supplies voltage|Resistor limits current|Lamp produces light
+Social Studies
+0
+Social groups|Family kinship unit|Peers age mates|School formal learning community|Union association of workers
+1
+Marriage|Monogamy one spouse|Polygyny multiple wives|Polyandry multiple husbands|Courtship getting to know a prospective spouse
+Group conduct|Teamwork sharing tasks|Respect listening politely|Honesty telling truth|Discipline following agreed rules
+Community safety|NAFDAC regulates medicines|NDLEA combats drug trafficking|FRSC road safety|NEMA emergency coordination
+2
+Population change|Births live deliveries|Mortality deaths|Immigration movement into a country|Emigration movement out of a country
+Development|Literacy reading and writing|Infrastructure public facilities|Employment paid work|Poverty lack of basic necessities
+Cultural and Creative Arts
+0
+Colour|Red primary colour of ripe tomatoes|Orange red and yellow paint|Green yellow and blue paint|Purple red and blue paint
+1
+Drawing|Line continuous mark|Tone lightness or darkness|Texture surface quality|Perspective illusion of depth
+Drama roles|Actor portrays a character|Director guides performance|Playwright writes script|Audience watches performance
+Nigerian crafts|Adire resist-dyed cloth|Benin royal brass plaques|Nok terracotta figures|Aso-oke handwoven Yoruba fabric
+2
+Music performance|Solo one performer|Duet two performers|Trio three performers|Choir group of singers
+Exhibition|Curator selects works|Catalogue list of exhibits|Gallery display venue|Label identifies one exhibit
+History of Nigeria
+Sources|Oral spoken accounts|Written letters and diaries|Archaeological excavated objects|Visual historical photographs
+0
+Early communities|Nok terracotta culture near Kaduna|Igbo-Ukwu ancient bronze finds in Anambra|Ile-Ife famous naturalistic heads|Daima settlement near Lake Chad
+Northern states|Kano major dyeing centre|Zazzau associated with Queen Amina|Kanem-Bornu associated with Idris Alooma|Sokoto caliphate headquarters
+Southern states|Oyo Alaafin|Benin Oba of Edo kingdom|Ile-Ife Ooni|Bonny Niger Delta trading kingdom
+Trade routes|Caravan group travelling together|Camel desert pack animal|Cowries shells used as money|Barter direct exchange of goods
+Colonial administration|1861 annexation of Lagos|1900 creation of Northern Nigeria Protectorate|1914 amalgamation|1922 Clifford Constitution
+1
+2
+Civic Education
+0
+Citizenship routes|Birth citizenship through parentage at delivery|Registration route for eligible foreign spouses under Nigerian law|Naturalisation citizenship after qualifying residence|Renunciation giving up citizenship
+National symbols|Green agriculture on Nigerian flag|White peace on Nigerian flag|Eagle strength on coat of arms|Horses dignity on coat of arms
+Integrity|Honesty speaking truth|Contentment satisfaction with what one has|Courage facing fear|Fairness impartial treatment
+Rule of law|Equality same law for all|Appeal request for higher court review|Hearing opportunity to present a case|Bail temporary release pending trial
+Voting|INEC conducts federal elections|Ballot records a vote|Polling-unit voting location|Register list of voters
+1
+Work ethics|Punctuality arriving on time|Diligence sustained effort|Loyalty faithful support|Accountability explaining one's actions
+Electoral offences|Bribery paying for votes|Intimidation threatening voters|Impersonation voting as someone else|Rigging manipulating vote totals
+2
+3
+Public responsibilities|Tax compulsory payment to government|Service voluntary community work|Conservation protecting resources|Compliance obeying laws
+Rights|Expression sharing opinions|Association joining groups|Movement travelling within the country|Privacy protection of personal communications
+Participation|Petition written request to authorities|Protest public display of opposition|Referendum direct vote on an issue|Advocacy promoting a cause
+Responsible parenthood|Nutrition balanced meals|Education supporting school attendance|Protection keeping children safe|Guidance helping children make choices
+Human rights bodies|NHRC Nigerian human rights commission|UNICEF UN agency for children|ILO international labour standards|UNHCR refugee protection
+Constitutional limits|Impeachment legislative removal process|Judicial-review court scrutiny of government acts|Federalism division across levels of government|Tenure fixed period in office
+Democratic institutions|Senate upper federal chamber|President federal chief executive|Supreme-Court final appellate court|Governor state chief executive
+Agricultural Science
+Farm systems|Subsistence mainly for family use|Commercial mainly for sale|Arable crop growing|Pastoral livestock grazing
+Animals|Poultry domestic birds|Ruminants cud chewers|Swine pigs|Aquaculture farming aquatic organisms
+0
+Farm buildings|Silo grain storage|Pen animal enclosure|Greenhouse controlled crop environment|Barn general farm storage
+Feed classes|Roughage high fibre feed|Concentrate dense nutrient feed|Mineral salt lick|Water hydration
+Fish farming|Pond enclosed water body|Fingerling young fish for stocking|Aeration increasing dissolved oxygen|Harvest collecting market fish
+Marketing|Packaging wrapping produce|Branding identifying a seller|Pricing setting sale value|Distribution moving produce to buyers
+Records|Inventory stock list|Payroll wages record|Diary daily activities|Cashbook money received and paid
+Export crops|Cocoa chocolate ingredient|Cotton textile fibre|Rubber latex source|Sesame oilseed also called beniseed
+1
+Soil|Sand large gritty particles|Clay tiny sticky particles|Loam balanced soil mixture|Humus decomposed organic matter
+Farm power|Human manual digging|Animal ox traction|Mechanical tractor engine|Solar photovoltaic pump
+Livestock products|Hide cattle skin|Wool sheep fleece|Milk dairy product|Honey bee product
+2
+Forestry|Afforestation establishing forest on nonforest land|Reforestation replacing cleared forest|Thinning removing selected crowded trees|Nursery raising seedlings
+3
+Extension|Demonstration showing a technique|Radio audio mass communication|Visit individual farm consultation|Cooperative member-owned association
+Farm economics|Revenue sales income|Profit revenue less cost|Depreciation loss of equipment value|Premium insurance payment
+Computer Science
+Information ages|Stone early hand axes|Industrial steam-powered factories|Electronic transistor circuits|Digital interconnected computers
+0
+1
+Storage|RAM volatile workspace|ROM read-only memory|SSD solid-state drive|DVD optical disc
+BASIC statements|PRINT displays output|INPUT receives user data|LET assigns a value|END stops execution
+Internet|Browser displays web pages|URL web address|Email electronic mail|ISP provides internet access
+Search skills|Keyword search term|Quotes exact phrase search|Bookmark saved page link|History previously visited pages
+Spreadsheet|Cell row and column intersection|Row horizontal cells|Column vertical cells|Formula calculation starting with equals
+Digital safety|Backup spare data copy|Update software improvement|Privacy control over personal data|Passphrase secret sequence of words
+Number systems|Binary base two|Octal base eight|Decimal base ten|Hexadecimal base sixteen
+2
+Networks|LAN local area network|WAN wide area network|Router forwards packets between networks|Switch connects devices within a LAN
+Logic gates|AND all inputs true|OR at least one input true|NOT reverses one input|XOR exactly one of two inputs true
+Algorithms|Sequence steps in order|Selection branching on a condition|Iteration repetition of steps|Trace following variable values
+Database design|Table collection of rows|Field single attribute|Record related fields for one item|Key unique record identifier
+3
+Programming|Integer whole number type|String text type|Boolean true or false type|Float approximate real number type
+System development|Analysis gathering requirements|Design planning structure|Testing checking behaviour|Maintenance supporting deployed software
+Christian Religious Studies
+Creation account|Light first day|Sky second day|Vegetation third day|Rest seventh day
+0
+Exodus|Egypt place of bondage|Pharaoh ruler resisting Moses|Sinai mountain of commandments|Manna food in wilderness
+1
+Birth narratives|Gabriel messenger to Mary|Bethlehem birthplace of Jesus|Nazareth childhood town|Herod king who questioned the Magi
+Disciples|Peter Andrew’s brother|Matthew tax collector|Thomas asked to see wounds|Judas betrayed Jesus
+Parables|Sower seed on different soils|Samaritan helped wounded traveller|Prodigal repentant younger son|Talents entrusted resources
+Passion|Gethsemane garden of prayer|Pilate Roman governor|Golgotha crucifixion site|Arimathea home of Joseph who provided a tomb
+2
+Leadership|Deborah judge and prophetess|Joshua succeeded Moses|Samuel anointed Saul|Gideon led three hundred men
+Kingship|Saul first king of united Israel|David defeated Goliath|Solomon built temple|Rehoboam faced division of kingdom
+3
+Covenants|Noah rainbow sign|Abraham promise of descendants|Moses law at Sinai|David promise of enduring throne
+Prophets|Elijah Mount Carmel contest|Elisha healing of Naaman|Amos social justice in Israel|Hosea marriage illustrating faithfulness
+Gospel themes|Matthew opening genealogy from Abraham|Mark shortest canonical gospel|Luke dedication to Theophilus among gospels|John opening reference to the Word
+Early church|Pentecost descent of Holy Spirit in Acts|Stephen first Christian martyr|Saul conversion on Damascus road|Antioch disciples first called Christians
+Epistles|James faith and works|Philemon appeal for Onesimus|Galatians fruit of the Spirit|Romans letter to believers in Rome
+Christian virtues|Forgiveness letting go of resentment|Humility rejecting pride|Generosity giving freely|Patience enduring delay
+Islamic Studies
+1
+0
+Purification|Wudu minor ablution|Ghusl ritual bath|Tayammum dry purification|Taharah ritual purity
+Daily prayers|Fajr dawn|Dhuhr midday|Asr afternoon|Maghrib sunset
+Fasting|Ramadan fasting month|Suhoor predawn meal|Iftar breaking fast|Eid-al-Fitr festival ending Ramadan
+Prophets|Nuh ark|Musa confrontation with Pharaoh|Yusuf interpretation of dreams|Isa son of Maryam
+2
+Pilgrimage|Ihram sacred state|Tawaf circling Kaaba|Sai movement between Safa and Marwah|Arafat plain of standing
+Ethics|Sabr patience|Shukr gratitude|Sidq truthfulness|Amanah trustworthiness
+Quranic structure|Ayah verse|Surah chapter|Juz one of thirty divisions|Al-Fatihah opening chapter
+Belief|Tawhid oneness of Allah|Risalah messengership|Akhirah hereafter|Qadar divine decree
+Seerah|Makkah birthplace of Prophet Muhammad|Hijrah migration to Madinah|Badr battle in second year after Hijrah|Hudaybiyyah truce with Quraysh
+Hadith|Isnad chain of narrators|Matn report text|Sahih authentic classification|Daif weak classification
+Welfare|Zakat obligatory almsgiving|Sadaqah voluntary charity|Waqf charitable endowment|Qard-hasan benevolent loan
+Caliphs|Abu-Bakr first rightly guided caliph|Umar second rightly guided caliph|Uthman third rightly guided caliph|Ali fourth rightly guided caliph
+3
+Legal categories|Fard obligatory|Haram forbidden|Mubah permissible and neutral|Makruh discouraged
+Trade ethics|Riba prohibited interest|Gharar excessive contractual uncertainty|Musharakah partnership financing|Murabahah disclosed cost-plus sale
+Home Economics
+Home areas|Kitchen cooking|Bedroom sleeping|Bathroom bathing|Dining-room eating meals
+0
+Sewing tools|Needle carries thread|Thimble protects finger|Scissors cuts fabric|Tape measures body
+Family resources|Time hours available|Money purchasing power|Skill learned ability|Energy capacity to work
+Meal planning|Breakfast morning meal|Lunch midday meal|Supper evening meal|Snack between meals
+1
+Laundry|Sorting separating colours|Washing removing dirt|Rinsing removing soap|Ironing smoothing wrinkles
+Preservation|Drying removing moisture|Freezing storing below freezing point|Canning heat processing in sealed containers|Salting adding salt to preserve
+Consumer skills|Receipt proof of payment|Warranty repair guarantee|Label product information|Budget spending plan
+Textile fibres|Cotton plant seed fibre|Wool sheep hair|Silk cocoon fibre|Nylon synthetic polyamide
+Nutrition disorders|Scurvy vitamin C deficiency|Rickets vitamin D deficiency in children|Goitre iodine deficiency disorder|Anaemia possible iron deficiency
+Housing|Ventilation air circulation|Lighting illumination|Drainage removal of wastewater|Insulation limits heat transfer
+2
+Garment construction|Dart shaped fold for fit|Pleat pressed fold for fullness|Facing finishes neckline|Gusset insert allowing movement
+Child development|Motor movement skills|Language speech skills|Social interacting with others|Cognitive reasoning skills
+Household finance|Savings income put aside|Debt money owed|Interest cost of borrowing|Investment resources committed for return
+Interior design|Balance visual stability|Contrast striking difference|Emphasis focal point|Harmony coordinated effect
+Enterprise|Revenue sales income|Overhead indirect operating cost|Profit income above cost|Inventory goods held for sale
+Physical and Health Education
+0
+Hygiene|Bathing cleans skin|Brushing cleans teeth|Handwashing cleans hands|Laundering cleans clothes
+Football|Goalkeeper handles ball in own penalty area|Referee enforces rules|Corner restart from corner arc|Throw-in restart from touchline
+1
+Track events|Hurdles clearing barriers|Relay passing baton|Sprint short dash|Marathon 42.195 km race
+Basketball|Dribble bouncing while moving|Rebound recovering missed shot|Assist pass leading to basket|Free-throw uncontested foul shot
+2
+Volleyball|Serve starts rally|Set prepares attack|Spike forceful downward hit|Block intercepts attack at net
+Community health|Sanitation safe waste management|Nutrition healthy eating|Immunisation vaccine protection|Recreation leisure activity
+Skeletal system|Skull protects brain|Ribs protect chest organs|Femur thigh bone|Patella kneecap
+Training|Overload increased demand|Progression gradual increase|Specificity matching training to sport|Reversibility fitness loss after stopping
+Athletics throws|Shot metal sphere pushed from shoulder|Discus flat circular implement|Javelin spear-like implement|Hammer ball attached to wire
+Movement|Flexion decreases joint angle|Extension increases joint angle|Abduction away from midline|Adduction towards midline
+Competition formats|Knockout one loss eliminates|League points across fixtures|Bye advance without playing|Seeding separating leading competitors
+Nutrition in sport|Carbohydrate main rapid fuel|Protein muscle repair|Water hydration|Iron oxygen transport in haemoglobin
+Fitness tests|Sit-and-reach flexibility|Shuttle-run repeated changes of direction|Vertical-jump leg power|Push-ups upper body muscular endurance
+Sports ethics|Doping prohibited performance enhancement|Fair-play respect for rules|Discrimination unfair exclusion|Sportsmanship gracious conduct in defeat
+Sports management|Coach directs training|Official administers rules|Physiotherapist supports physical rehabilitation|Sponsor provides funding for publicity
+French
+Family|mère mother|père father|enfant child|ami friend
+Numbers|un one|deux two|trois three|quatre four
+The body|tête head|œil eye|main hand|bouche mouth
+Animals|chien dog|chèvre goat|vache cow|poisson fish
+Nature|soleil sun|lune moon|pluie rain|arbre tree
+Food|eau water|sel salt|viande meat|riz rice
+Action words|manger eat|boire drink|aller go|venir come
+Places|marché market|maison house|école school|ville town
+Counting beyond four|cinq five|six six|sept seven|huit eight
+Time expressions|aujourd’hui today|demain tomorrow|hier yesterday|nuit night
+Description|blanc white|noir black|rouge red|vert green
+Occupations|enseignant teacher|agriculteur farmer|commerçant trader|médecin doctor
+Communication|livre book|langue language|nom name|histoire story
+Environment|ciel sky|vent wind|feu fire|pierre stone
+Abstract ideas|amour love|paix peace|vérité truth|sagesse wisdom
+Past tense|Je-suis-allé I went (male speaker)|Nous-avons-lu we read (completed action)|Elle-a-écrit she wrote|Ils-ont-fini they finished
+Future tense|Je-viendrai I will come|Tu-iras you will go (singular)|Nous-ferons we will do|Elle-verra she will see
+Connectors|Pourtant however|Donc therefore|Puisque since (reason)|Bien-que although
+Yoruba
+Family|ìyá mother|bàbá father|ọmọ child|ọ̀rẹ́ friend
+Numbers|ọ̀kan one|méjì two|mẹ́ta three|mẹ́rin four
+The body|orí head|ojú eye|ọwọ́ hand|ẹnu mouth
+Animals|ajá dog|ewúrẹ́ goat|màlúù cow|ẹja fish
+Nature|oòrùn sun|òṣùpá moon|òjò rain|igi tree
+Food|omi water|iyọ̀ salt|ẹran meat|ìrẹsì rice
+Action words|jẹ eat|mu drink|lọ go|wá come
+Places|ọjà market|ilé house|ilé-ẹ̀kọ́ school|ìlú town
+Counting beyond four|márùn-ún five|mẹ́fà six|méje seven|mẹ́jọ eight
+Time expressions|òní today|ọ̀la tomorrow|àná yesterday|òru night
+Description|funfun white|dúdú black|pupa red|àwọ̀-ewé green
+Occupations|olùkọ́ teacher|àgbẹ̀ farmer|oníṣòwò trader|dókítà doctor
+Communication|ìwé book|èdè language|orúkọ name|ìtàn story
+Environment|ọ̀run sky|afẹ́fẹ́ wind|iná fire|òkúta stone
+Abstract ideas|ìfẹ́ love|àlàáfíà peace|òtítọ́ truth|ọgbọ́n wisdom
+Grammar|Ọ̀rọ̀-orúkọ noun|Ọ̀rọ̀-ìṣe verb|Arọ́pò-orúkọ pronoun|Àpèjúwe description
+Oral literature|Òwe proverb|Àlọ́ folktale|Oríkì praise poetry|Àdììtú riddle or mystery
+Tone distinctions|Ọkọ husband|Ọkọ̀ vehicle|Ọ̀kọ̀ spear|Ọkọ́ hoe
+Igbo
+Family|nne mother|nna father|nwa child|enyi friend
+Numbers|otu one|abụọ two|atọ three|anọ four
+The body|isi head|anya eye|aka hand|ọnụ mouth
+Animals|nkịta dog|ewu goat|ehi cow|azụ fish
+Nature|anyanwụ sun|ọnwa moon|mmiri-ozuzo rain|osisi tree
+Food|mmiri water|nnu salt|anụ meat|osikapa rice
+Action words|rie eat|ṅụọ drink|gaa go|bịa come
+Places|ahịa market|ụlọ house|ụlọ-akwụkwọ school|obodo town
+Counting beyond four|ise five|isii six|asaa seven|asatọ eight
+Time expressions|taa today|echi tomorrow|ụnyaahụ yesterday|abalị night
+Description|ọcha white|ojii black|uhie red|akwụkwọ-ndụ green
+Occupations|onye-nkuzi teacher|onye-ọrụ-ugbo farmer|onye-ahịa trader|dọkịta doctor
+Communication|akwụkwọ book|asụsụ language|aha name|akụkọ story
+Environment|mbara-igwe sky|ifufe wind|ọkụ fire|nkume stone
+Abstract ideas|ịhụnanya love|udo peace|eziokwu truth|amamihe wisdom
+Word classes|Aha noun|Ngwaa verb|Nnochiaha pronoun|Nkọwaaha adjective
+Literature|Ilu proverb|Akụkọ-ifo folktale|Abụ poem or song|Ejije drama
+Market days|Eke day before Orie|Orie day before Afọ|Afọ day before Nkwọ|Nkwọ day before Eke
+Hausa
+Family|uwa mother|uba father|yaro child|aboki friend
+Numbers|ɗaya one|biyu two|uku three|huɗu four
+The body|kai head|ido eye|hannu hand|baki mouth
+Animals|kare dog|akuya goat|saniya cow|kifi fish
+Nature|rana sun|wata moon|ruwa rain|itace tree
+Food|ruwa water|gishiri salt|nama meat|shinkafa rice
+Action words|ci eat|sha drink|tafi go|zo come
+Places|kasuwa market|gida house|makaranta school|gari town
+Counting beyond four|biyar five|shida six|bakwai seven|takwas eight
+Time expressions|yau today|gobe tomorrow|jiya yesterday|dare night
+Description|fari white|baƙi black|ja red|kore green
+Occupations|malami teacher|manomi farmer|ɗan-kasuwa trader|likita doctor
+Communication|littafi book|harshe language|suna name|labari story
+Environment|sama sky|iska wind|wuta fire|dutse stone
+Abstract ideas|soyayya love|zaman-lafiya peace|gaskiya truth|hikima wisdom
+Grammar|Suna noun|Aikatau verb|Wakilin-suna pronoun|Sifa adjective
+Oral literature|Karin-magana proverb|Tatsuniya folktale|Waƙa song or poem|Kacici-kacici riddle
+Civic vocabulary|Gwamnati government|Zaɓe election|Doka law|Adalci justice
+Further Mathematics
+Sets|Union in either set|Intersection in both sets|Complement outside given set within universe|Subset every member belongs to another set
+1
+Coordinate geometry|Abscissa x coordinate|Ordinate y coordinate|Origin point (0,0)|Intercept crossing of an axis
+0
+Trigonometry|Sine opposite over hypotenuse|Cosine adjacent over hypotenuse|Tangent opposite over adjacent|Cosecant hypotenuse over opposite
+Counting|Factorial product of positive integers up to n|Permutation ordered selection|Combination unordered selection|Probability favourable fraction of equally likely outcomes
+2
+3
+Statistics|Variance mean squared deviation from population mean|Standard-deviation square root of variance|Median middle ordered value|Range maximum minus minimum
+Geography
+Earth motions|Rotation spinning on axis|Revolution orbit around Sun|Equinox nearly equal day and night|Solstice longest or shortest daylight
+0
+Transport|Pipeline moves crude oil continuously|Railway runs on tracks|Airway uses airports|Waterway uses navigable rivers
+1
+2
+Industry|Primary resource extraction|Secondary processing materials|Tertiary services|Quaternary knowledge industries
+Landforms|Crater volcanic bowl|Stalactite hangs from cave roof|Stalagmite rises from cave floor|Sinkhole depression in soluble rock
+Economic geography|Jos tin mining plateau|Enugu coal mining city|Kainji hydroelectric dam on Niger|Apapa Lagos port district
+3
+Data Processing
+0
+Devices|Scanner digitises paper|Projector displays enlarged image|Microphone captures sound|Speaker plays audio
+Storage units|Bit binary digit|Byte eight bits|Kilobyte thousand bytes in SI|Megabyte million bytes in SI
+1
+Spreadsheet functions|SUM adds cells|AVERAGE arithmetic mean|MAX largest value|MIN smallest value
+Data models|Hierarchical tree structure|Relational linked tables|Network graph of linked records with multiple parents|Object-oriented data stored as objects
+2
+Charts|Pie part of whole|Line trend over time|Scatter relationship between numeric variables|Histogram continuous grouped frequencies
+Data governance|Confidentiality restricted disclosure|Integrity accuracy and consistency|Availability access when needed|Retention duration of storage
+History
+Historical evidence|Archaeology study of material remains|Chronology arrangement by date|Oral-tradition accounts passed by speech|Historiography study of historical writing
+0
+1
+European contacts|Portuguese early European maritime contact with Benin|British colonised Nigeria|French colonised neighbouring Niger|German colonised Kamerun before World War I
+Resistance|Jaja Opobo|Nana Itsekiri trading chief|Ovonramwen Benin expedition of 1897|Attahiru last independent Sokoto caliph in 1903
+3
+Nationalism|Macaulay NNDP founder|Azikiwe West African Pilot founder|Awolowo Action Group leader|Bello Sardauna of Sokoto
+2
+Regional integration|OAU founded in Addis Ababa in 1963|ECOWAS Treaty of Lagos in 1975|AU launched in Durban in 2002|UN global organisation founded in 1945
+Visual Arts
+0
+Drawing media|Charcoal burnt wood sticks|Graphite pencil core|Pastel compressed pigment sticks|Ink liquid for pen drawing
+Colour relationships|Complementary opposite hues|Analogous neighbouring hues|Monochromatic variations of one hue|Triadic three equally spaced hues
+1
+Sculpture|Carving subtractive cutting|Modelling shaping soft material|Casting pouring into mould|Assemblage joining found objects
+Nigerian art|Nok ancient terracotta heads|Benin royal brass plaques|Igbo-Ukwu intricate ninth-century bronzes|Esie soapstone figures
+2
+Graphic design|Logo brand symbol|Typography arrangement of type|Poster public display sheet|Layout arrangement of design elements
+Art appreciation|Description listing visible features|Analysis examining visual relationships|Interpretation proposing meaning|Judgement evaluating artistic success
+Music
+0
+Note values|Semibreve four crotchets|Minim two crotchets|Quaver half a crotchet|Semiquaver quarter of a crotchet
+1
+Instrument families|Idiophone vibrating body|Membranophone vibrating skin|Aerophone vibrating air|Chordophone vibrating string
+Scale degrees|Tonic first|Mediant third|Subdominant fourth|Dominant fifth
+Nigerian instruments|Gangan Yoruba talking drum|Kakaki long metal trumpet|Udu clay pot instrument|Shekere beaded gourd
+2
+Form|Binary AB|Ternary ABA|Rondo ABACA|Strophic same music for successive verses
+Harmony|Unison same pitch|Octave twelve semitones|Perfect-fifth seven semitones|Major-third four semitones
+Financial Accounting
+0
+1
+Depreciation|Cost original purchase value|Residual-value expected disposal proceeds|Useful-life estimated service period|Straight-line equal annual charge
+3
+Incomplete records|Capital net assets|Drawings owner withdrawals|Liabilities amounts owed|Assets controlled economic resources
+Partnerships|Goodwill reputation value|Realisation account for disposal on dissolution|Appropriation profit distribution|Deed partnership agreement
+Capital market|Share ownership unit|Debenture debt instrument|Dividend distribution to shareholders|Prospectus invitation document for public issue
+Special accounts|Branch separate trading location|Joint-venture temporary shared project|Consignment goods sent to agent for sale|Subscription membership fee
+2
+Marketing
+0
+Customer needs|Need basic requirement|Want preferred way to meet need|Demand desire backed by purchasing power|Satisfaction perceived fulfilment of expectations
+Distribution|Producer makes goods|Wholesaler supplies retailers in bulk|Retailer sells to final users|Agent represents a principal
+1
+Product life cycle|Introduction launch phase|Growth rapidly increasing sales|Maturity sales level off|Decline sustained falling sales
+Promotional mix|Advertising paid mass communication|Publicity unpaid media exposure|Sales-promotion temporary incentives|Personal-selling direct sales conversation
+2
+Market research|Questionnaire written survey instrument|Interview spoken questioning|Observation watching behaviour|Sample selected respondents
+Digital metrics|Reach distinct viewers|Impressions total displays|Clicks link selections|Conversions completed target actions
+Office Practice
+0
+Office equipment|Shredder destroys papers|Scanner digitises pages|Printer produces hard copy|Stapler fastens papers
+Mail handling|Sorting grouping letters|Stamping marking receipt date|Registering recording incoming items|Dispatch sending outgoing mail
+1
+Filing systems|Alphabetical by name|Numerical by number|Geographical by location|Chronological by date
+Business correspondence|Enquiry requests information|Quotation states prices|Order requests supply|Complaint reports dissatisfaction
+2
+Meetings|Motion formal proposal|Seconder supports consideration of motion|Resolution adopted decision|Adjournment suspension of meeting
+Financial documents|Invoice bill for goods|Receipt acknowledges payment|Credit-note reduces amount payable|Statement summarises account activity
+Foods and Nutrition
+Nutrients|Protein tissue repair|Carbohydrate main quick energy source|Fat concentrated energy store|Water hydration
+0
+Kitchen equipment|Colander drains pasta|Whisk beats eggs|Grater shreds vegetables|Scales measure mass
+1
+Food storage|Canning sealing heat-treated food|Drying reducing moisture|Freezing storage below freezing|Pickling preserving in vinegar
+Meal courses|Starter opening course|Main principal dish|Dessert sweet final course|Accompaniment side dish
+2
+Flour mixtures|Yeast biological raising agent|Gluten elastic protein network|Shortening fat promoting tenderness|Bicarbonate alkaline raising ingredient
+Food budgeting|Unit-price cost per measure|Portion-cost cost per serving|Bulk-buying purchasing large quantities|Substitution replacing an expensive ingredient
+Technical Drawing
+0
+Geometry|Bisector divides into equal parts|Perpendicular meets at right angles|Parallel coplanar lines never meeting|Tangent touches circle at one point
+1
+Polygons|Pentagon five sides|Hexagon six sides|Heptagon seven sides|Octagon eight sides
+Conic sections|Circle constant radius|Ellipse two foci and closed curve|Parabola equidistant from focus and directrix|Hyperbola two open branches
+Building views|Plan view from above|Elevation exterior vertical view|Section cut through building|Site-plan building position on plot
+2
+Surface development|Cube six square faces|Cylinder rectangular wrap and two circles|Cone sector and circular base|Tetrahedron four triangular faces
+Engineering drawings|Assembly fitted components|Detail single component dimensions|Exploded separated parts showing fit|Schematic symbolic connections
+Arabic
+0
+1
+Pronouns|أنا I|نحن we|هو he|هي she
+Numbers|واحد one|اثنان two|ثلاثة three|أربعة four
+2
+Prepositions|في in|على on|من from|إلى to
+3
+Verb forms|كتب he wrote|يكتب he writes|نكتب we write|أكتب I write
+Interrogatives|أين where|متى when|كيف how|لماذا why
+Animal Husbandry
+0
+Housing|Sty pigs|Coop chickens|Hutch rabbits|Stable horses
+Products|Milk dairy liquid|Hide cattle skin|Wool sheep fibre|Egg poultry product in shell
+1
+Feed|Roughage high fibre feed|Concentrate dense nutrients|Silage fermented forage|Hay dried grass
+Breeding terms|Sire male parent|Dam female parent|Gestation pregnancy period|Lactation milk production
+2
+Farm records|Pedigree ancestry|Mortality deaths|Production output|Inventory stock on hand
+Economics|Fixed-cost unchanged with output|Variable-cost changes with output|Revenue sales receipts|Profit receipts minus costs
+Fisheries
+0
+Environments|Freshwater inland lake with little salt|Marine open ocean|Brackish mixed river and sea water|Benthic bottom habitat
+Pond parts|Dyke retaining bank|Inlet entry of water|Outlet drainage point|Screen mesh barrier
+1
+Fish anatomy|Scales protective plates|Operculum gill cover|Swim-bladder buoyancy organ|Caudal-fin tail fin
+Water quality|Temperature degree of warmth|Turbidity cloudiness|Salinity dissolved salts|pH acidity measure
+2
+Preservation|Chilling cooling on ice|Freezing forming ice within product|Salting preserving with salt|Drying removing moisture
+Conservation|Quota catch limit|Closed-season period without fishing|Reserve protected area|Mesh-size opening controlling fish size retained
+Book Keeping
+0
+Accounting equation|Assets resources controlled|Liabilities debts owed|Capital owner equity|Drawings personal withdrawals
+Transaction evidence|Invoice seller bill|Receipt proof of payment|Cheque written order to bank|Voucher evidence authorising payment
+1
+Ledger classes|Personal individual customer account|Real building account|Nominal rent expense account|Control summarises subsidiary ledger
+Cash book|Contra transfer between cash and bank|Discount-allowed reduction granted to customer|Overdraft negative bank balance|Float petty cash fund
+2
+Errors|Omission transaction completely unrecorded|Commission wrong customer of same class|Principle asset treated as expense|Reversal debit and credit interchanged
+Final accounts|Sales goods sold revenue|Purchases goods acquired for resale|Gross-profit sales less cost of goods sold|Net-profit surplus after operating expenses
+Insurance
+0
+Classes|Marine shipping risks|Motor road vehicle risks|Life benefit on insured death|Fire building damage by flames
+Participants|Insurer accepts covered risk|Policyholder owns contract|Beneficiary receives designated benefit|Broker represents buyer in arranging cover
+1
+Principles|Utmost-good-faith disclosure of material facts|Indemnity restoring prior financial position|Subrogation taking over recovery rights|Contribution sharing loss across insurers
+Documentation|Proposal application for insurance|Policy contract terms|Cover-note temporary evidence of cover|Endorsement amendment to policy
+2
+Risk responses|Avoidance abandoning risky activity|Reduction installing safety controls|Transfer buying cover|Retention bearing loss oneself
+Claims|Notification initial loss report|Assessment estimating damage|Settlement agreed payment|Salvage remaining recoverable property
+Catering Craft Practice
+0
+Kitchen brigade|Chef-de-cuisine kitchen head|Sous-chef second in command|Pastry-chef desserts specialist|Steward equipment cleaning
+Equipment|Ladle serves soup|Tongs grip food|Sieve sifts flour|Peeler removes vegetable skin
+1
+Service styles|Buffet guests serve themselves|Plated portions arranged in kitchen|Room-service delivery to guest bedroom|Takeaway food packaged for offsite eating
+Food safety|Hygiene personal cleanliness|Separation keeping raw foods apart from cooked foods|Refrigeration chilled storage|Sanitising reducing germs on clean surfaces
+2
+Event planning|Brief client requirements|Budget spending limit|Headcount number of guests|Schedule timing of activities
+Cost control|Yield usable quantity|Waste discarded material|Markup amount added to cost|Revenue total sales
+Tourism
+0
+Attractions|Yankari Bauchi reserve|Obudu Cross River resort|Olumo Abeokuta rock|Zuma rock near Abuja in Niger State
+Transport|Rail train travel|Road coach travel|Air flight|Water ferry crossing
+1
+Accommodation|Hostel shared dormitory|Resort leisure complex|Campsite tent pitches|Homestay lodging with local family
+Cultural tourism|Argungu fishing festival in Kebbi|Osun-Osogbo sacred grove festival|Eyo Lagos masquerade festival|Durbar northern equestrian celebration
+2
+Sustainability|Conservation protecting natural resources|Capacity visitor limit|Leakage tourism income leaving local economy|Participation residents helping make decisions
+Travel services|Guide interprets attractions|Agent sells bookings|Operator assembles tours|Concierge assists hotel guests
+Health Education
+0
+Personal hygiene|Dental care of teeth|Bathing cleaning skin|Laundry washing clothes|Grooming maintaining neat appearance
+Balanced meals|Protein repairs tissue|Carbohydrate main quick energy source|Fibre supports bowel movement|Calcium strengthens bones
+1
+Community services|Sanitation safe waste disposal|Vaccination immune protection|Screening early detection checks|Rehabilitation restoring function
+Mental wellbeing|Stress response to pressure|Resilience recovery from setbacks|Empathy understanding others’ feelings|Counselling guided professional support
+2
+Environmental health|Noise excessive unwanted sound|Smog polluted haze|Litter discarded rubbish|Sewage wastewater containing human waste
+Health indicators|Incidence new cases during a period|Prevalence existing cases in a population|Mortality deaths|Life-expectancy expected years of life
+Textiles
+0
+Natural fibres|Cotton seed hair|Wool sheep fleece|Silk cocoon filament|Linen flax fibre
+Fabric properties|Absorbency takes up moisture|Elasticity returns to shape|Durability resists wear|Drape hangs in folds
+1
+Weave structures|Plain alternating over and under|Twill diagonal ribs|Satin long floats giving lustre|Pile raised loops or tufts
+Decoration|Appliqué attached fabric shapes|Embroidery decorative stitching|Batik wax resist|Tie-dye binding before colouring
+2
+Finishing|Calendering pressing between rollers|Mercerisation treatment improving cotton lustre|Brushing raising surface fibres|Sanforisation controlled preshrinking
+Quality control|Shrinkage reduction in dimensions|Pilling small fibre balls|Fading loss of colour|Fraying unravelling edges
+`);
+export function topicsFor(grade,subject,index){
  const exam=['WAEC','JAMB'].includes(grade);
  const year=exam?'SS'+(index+1):grade;
  if(subject==='Mathematics')return (exam?maths[year]:[maths[year][index]]).join('|').split('|').map(topic=>({topic}));
  const bank=units[subject];
- if(bank.library)return bank.library;
+
  return exam?bank[year]:bank[year].filter((_,i)=>i%3===index)
 }
 export const outline=Object.fromEntries(grades.map(g=>[g,Object.fromEntries(Object.keys(curriculum).filter(s=>available(s,g)).map(s=>{
- const library=!!units[s]?.library;
+ const hasSchedule=!inheritedTitles.has(s)||['Basic Technology','Social Studies','Civic Education','Agricultural Science','Geography','Financial Accounting'].includes(s)||(s==='Computer Science'&&g.startsWith('JSS'));
  const exam=['WAEC','JAMB'].includes(g);
  const terms=Object.fromEntries([0,1,2].map(i=>[exam?'Revision '+(i+1):'Term '+(i+1),topicsFor(g,s,i).map(u=>u.topic)]));
- const slug=({'English Language':'english','Literature in English':'literature-in-english','Mathematics':['JSS1','JSS3'].includes(g)?'math':'mathematics'})[s]||s.toLowerCase().replaceAll(' ','-');
- const url=library||exam?'':'https://syllabus.ng/'+g.toLowerCase()+'-scheme-of-work/'+slug+'/';
- return [s,{terms,url,library}]
+ const slug=({'Computer Science':'computer-studies','English Language':'english','Literature in English':'literature-in-english','Mathematics':['JSS1','JSS3'].includes(g)?'math':'mathematics'})[s]||s.toLowerCase().replaceAll(' ','-');
+ const url=!hasSchedule||exam?'':'https://syllabus.ng/'+g.toLowerCase()+'-scheme-of-work/'+slug+'/';
+ return [s,{terms,url,exam}]
 }))]));
 export function validChoice(d){
  const entry=outline[d.grade]?.[d.subject];

@@ -115,3 +115,39 @@ assert.equal(record.difficulty,focus.level);
 await invoke(one,'publish',{...focus,body:'Algebra practice',cards});
 assert.equal((await invoke(one,'feed',{filter:'mine'})).list.find(p=>p.topic===focus.topic).term,focus.term);
 console.log(checks,'selections passed, including invite, history and studio metadata.');
+
+let slots=0;
+for(const grade of grades.slice(0,6)){
+ for(const [subject,info] of Object.entries(outline[grade])){
+  assert.deepEqual(Object.keys(info.terms),['Term 1','Term 2','Term 3']);
+  const previous=new Set();
+  for(const [term,topics] of Object.entries(info.terms)){
+   assert(topics.length>0);
+   for(const topic of topics){
+    assert(!previous.has(topic),[grade,subject,term,topic].join('/'));
+    previous.add(topic);
+   }
+   slots++;
+  }
+ }
+}
+assert.equal(slots,531);
+assert.equal(profile.aiReady,false);
+await assert.rejects(invoke(one,'draft',{...focus,pin:'invalid'}),/facilitator/);
+// Use a simulated provider and authorisation check. No live credentials or calls.
+const sample=Array.from({length:5},(_,i)=>['Question '+i,'One','Two','Three','Four',0,'Explanation']);
+const draftWith=new Function('fetch','moderator','requireThat','validChoice','topicsFor','outline',
+ readFileSync('worker/scholar.js','utf8').replace('async function moderator(', 'async function unusedModerator(')+';return scholar');
+const {validChoice,topicsFor}=await import('./worker/engine.js');
+const mockDraft=draftWith(async(url,options)=>{
+ const prompt=JSON.parse(options.body).messages[0].content;
+ for(const value of ['SS1','Geography','Term 1','Earth motions','Expert','Rotation'])assert(prompt.includes(value));
+ assert(!prompt.includes('privateTestPin'));
+ return Response.json({choices:[{message:{content:JSON.stringify({cards:sample})}}]});
+},async()=>true,(ok,msg)=>{if(!ok)throw Error(msg)},validChoice,topicsFor,outline);
+const draftArgs=[db,{action:'draft',grade:'SS1',subject:'Geography',term:'Term 1',topic:'Earth motions',level:'Expert',pin:'privateTestPin'},profile.me];
+await assert.rejects(mockDraft(...draftArgs,{}),/not configured/);
+assert.equal((await mockDraft(...draftArgs,{OPENAI_API_KEY:'dummy'})).cards.length,5);
+sample[1][2]='One';
+await assert.rejects(mockDraft(...draftArgs,{OPENAI_API_KEY:'dummy'}),/Invalid/);
+console.log(slots,'class-subject terms, AI access, prompt and response validation passed.');
