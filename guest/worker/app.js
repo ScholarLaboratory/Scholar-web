@@ -187,10 +187,88 @@ async function show(section,params){
  '<div class="row"><h2>Choose your next round</h2>'+recent()+'</div><div class="tiles">'+
  [['solo','✎','Practice',focus?'Revisit '+focus.name+' · '+Math.round(focus.accuracy*100)+'% correct':'Review answers and explanations'],['duel','⚡','1v1 challenge','Race a friend on a shared clock'],['school','⚑','School cup','Compete by school or class'],['board','★','Leaderboard','See weekly and all-time ranks'],['club','✦','Study club','Follow students and try their sets'],['studio','＋','Question studio','Write questions or import CSV']].map(([k,i,t,sub])=>'<a href="#'+k+(k==='solo'&&focus?'&topic='+encodeURIComponent(focus.name):'')+'"><i>'+i+'</i><h3>'+t+'</h3><p>'+sub+'</p></a>').join('')+'</div><section><h2>Recent results</h2>'+list+'</section>'
 }
+function examBuilder(mode){
+ const solo=mode==='solo',duel=mode==='duel';
+ const student=profile.me.grade||'JAMB';
+ app.innerHTML='<div class="quick">'+Object.entries(modes).map(([k,t])=>'<a class="btn '+(mode===k?'selected':'')+'" href="#'+k+'&exam=jamb">'+t+'</a>').join('')+'</div>'+
+ '<section><div class="row"><span class="tag">Multi-subject exam</span><a href="#'+mode+'">Single subject →</a></div><h2>Build your paper</h2><form id="examForm">'+
+ '<div class="grid"><div>'+fields(!duel&&!solo)+studentField(student)+'</div><div><label>Question standard<select name="grade"></select></label><label>Difficulty<select name="level"><option>Beginner</option><option selected>Intermediate</option><option>Advanced</option><option>Expert</option></select></label></div></div>'+
+ '<div class="row"><h2>Subjects</h2><button type="button" id="preset">JAMB preset · 180 questions</button></div><p>Choose the number of questions for each subject. Exam-style practice draws from all terms or revision blocks.</p>'+
+ '<label>Timing<select name="timing"><option value="shared">One clock · Switch subjects freely</option><option value="sections">Separate timers · Subjects open in order</option></select></label>'+
+ '<div id="subjectRows"></div><button type="button" id="addSubject">+ Add subject</button>'+
+ '<fieldset id="wholeTime"><legend>Shared timer</legend><div class="timer"><label>Minutes<input type="number" name="minutes" required min="0" max="180" value="120"></label><label>Seconds<input type="number" name="seconds" required min="0" max="59" value="0"></label></div></fieldset>'+
+ '<div class="team" id="examTotal" aria-live="polite"></div><button class="primary" id="makeExam">'+(solo?'Start practice':'Create exam room')+' →</button></form></section>'
+ const f=$('examForm'),{grade,level,timing,minutes,seconds}=f.elements;
+ f.elements.name.value=profile.me.alias;
+ const eligible=()=>f.elements.student.value.startsWith('JSS')?gradeNames.slice(0,gradeNames.indexOf(f.elements.student.value)+1):gradeNames.slice(3);
+ const options=()=>catalog[grade.value].map(x=>x[0]);
+ let rows=[];
+ function setGrade(){
+ const allowed=eligible();
+ grade.innerHTML=gradeList(allowed.includes('JAMB')?'JAMB':f.elements.student.value,allowed);
+ $('preset').hidden=!allowed.includes('JAMB');
+ reset()
+ }
+ function reset(){
+ const jamb=grade.value==='JAMB';
+ const names=jamb?['English Language','Mathematics','Physics','Chemistry']:options().slice(0,2);
+ rows=names.map((subject,i)=>({subject,count:jamb?(i?40:60):5,min:jamb?(i?25:45):5,sec:0}));
+ minutes.value=jamb?120:10;seconds.value=0;
+ draw()
+ }
+ function draw(){
+ const split=timing.value==='sections';
+ $('wholeTime').hidden=$('wholeTime').disabled=split;
+ $('subjectRows').innerHTML=rows.map((row,i)=>'<fieldset class="examRow"><legend>Section '+(i+1)+'</legend><div class="examFields"><label>Subject<select data-key="subject">'+options().map(n=>'<option '+(row.subject===n?'selected':rows.some(r=>r.subject===n)?'disabled':'')+'>'+esc(n)+'</option>').join('')+'</select></label>'+
+ '<label>Questions<input type="number" min="1" required data-key="count" value="'+row.count+'"></label>'+
+ (split?'<label>Minutes<input type="number" required min="0" max="180" data-key="min" value="'+row.min+'"></label><label>Seconds<input type="number" required min="0" max="59" data-key="sec" value="'+row.sec+'"></label>':'')+
+ '</div><div class="row"><small data-limit></small>'+(rows.length>2?'<button type="button" data-remove>Remove</button>':'')+'</div></fieldset>').join('');
+ f.querySelectorAll('.examRow').forEach((el,i)=>{
+ el.querySelectorAll('[data-key]').forEach(input=>{
+ const key=input.dataset.key;
+ if(key==='subject')input.onchange=()=>{rows[i].subject=input.value;draw()};
+ else input.oninput=()=>{rows[i][key]=Number(input.value);summary()}
+ });
+ const remove=el.querySelector('[data-remove]');
+ if(remove)remove.onclick=()=>{rows.splice(i,1);draw()}
+ });
+ $('addSubject').disabled=rows.length>=options().length;
+ summary()
+ }
+ function summary(){
+ const split=timing.value==='sections';
+ let duration=split?0:Number(minutes.value)*60+Number(seconds.value),total=0,bad='';
+ const subjects=rows.map((r,i)=>{
+ const max=capacities[grade.value][r.subject][level.selectedIndex];
+ const t=r.min*60+r.sec;
+ total+=r.count;
+ if(split)duration+=t;
+ const el=f.querySelectorAll('.examRow')[i];
+ el.querySelector('[data-limit]').textContent=max+' different questions available';
+ el.querySelector('[data-key=count]').max=max;
+ if(r.count>max||r.count<1)bad='Choose 1–'+max+' questions for '+r.subject+'.';
+ if(split&&t<1)bad='Set a time for '+r.subject+'.';
+ return {subject:r.subject,count:r.count,seconds:split?t:0}
+ });
+ if(duration<1||duration>10800)bad='Set a total time from 1 second to 180 minutes.';
+ $('examTotal').innerHTML='<strong>'+total+' questions · '+(timerLabel(duration)||'0 sec')+'</strong><p>'+esc(bad||(split?'Each section closes when its time runs out. Unanswered questions score zero.':'One shared deadline for all subjects.'))+'</p>';
+ $('makeExam').disabled=!!bad;
+ return {subjects,duration,source:'practice',mode}
+ }
+ f.elements.student.onchange=setGrade;
+ grade.onchange=reset;level.onchange=summary;timing.onchange=draw;
+ minutes.oninput=seconds.oninput=summary;
+ $('preset').onclick=()=>{grade.value='JAMB';timing.value='shared';reset()};
+ $('addSubject').onclick=()=>{rows.push({subject:options().find(n=>!rows.some(r=>r.subject===n)),count:5,min:5,sec:0});draw()};
+ f.onsubmit=e=>form(e,'create',undefined,summary());
+ setGrade()
+}
 function arena(mode,params){
+ if(params.get('exam')==='jamb')return examBuilder(mode);
  const solo=mode==='solo',duel=mode==='duel',setId=params.get('set');
  const subtitle=solo?'Answer at your own pace within the timer. Review every solution when you finish.':duel?'Send one opponent a private link. Start once you’re both in the lobby.':'Send teammates your team code and give opposing captains a separate code. Team accuracy determines the winner.';
  app.innerHTML='<div class="quick">'+Object.entries(modes).map(([k,t])=>'<a class="btn '+(mode===k?'selected':'')+'" href="#'+k+(setId?'&set='+encodeURIComponent(setId):'')+'">'+t+'</a>').join('')+'</div>'+
+ '<div class="team row"><strong>Mix subjects in one exam</strong><a class="btn" href="#'+mode+'&exam=jamb">Build a multi-subject paper →</a></div>'+
  '<div class="grid"><section><span class="tag">New round</span><h2>'+modes[mode]+'</h2><p>'+subtitle+'</p><form id="create">'+fields(!duel&&!solo)+
  (setId?'<p class="team">Study club · Selected question set</p>'+studentField(profile.me.grade)+'<label>Number of questions<input name="count" type="number" min="1" step="1" placeholder="All questions"></label>':selector()+'<label>Question source<select name="source"><option value="practice">Exam-style practice only</option><option value="mixed">Exam practice + approved sets</option><option value="bank">Facilitator-approved only</option><option value="builtin">Quick drills · Recall and matching</option></select></label><label class="pick mix"><input type="checkbox" data-mix>Mix topics and terms</label><div data-paper hidden><p>Choose across terms or revision blocks. This paper uses exam-style practice questions.</p><div class="quick"><button type="button" data-forty>Set 40 questions</button><button type="button" data-pick="all">Select all</button><button type="button" data-pick="none">Clear all</button></div><div data-choices></div></div><label>Number of questions<input type="number" required min="1" step="1" value="5" name="count"></label><small data-bank aria-live="polite"></small>')+
  '<fieldset><legend>Shared timer</legend><div class="timer"><label>Minutes<input name="minutes" type="number" min="0" max="180" step="1" required value="2"></label><label>Seconds<input name="seconds" type="number" min="0" max="59" step="1" required value="0"></label></div><small>Set any duration from 1 second to 180 minutes.</small></fieldset><button class="primary">'+(solo?'Start practice':'Create room')+' →</button></form></section>'+

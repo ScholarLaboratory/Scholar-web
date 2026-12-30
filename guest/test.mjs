@@ -267,3 +267,46 @@ assert.equal(short.questions.length,1);
 assert.equal(short.end-short.start,30000);
 assert.equal((await invoke(one,'bank',flexible)).practice,193);
 console.log('Custom counts, seconds and availability passed');
+
+{
+ const west=crypto.randomUUID(),east=crypto.randomUUID();
+ for(const person of [west,east])await invoke(person,'grade',{grade:'JAMB'});
+ const mock={grade:'JAMB',mode:'team',name:'Emeka',team:'West',level:'Intermediate',source:'practice',duration:7200,timing:'shared',
+ subjects:['English Language','Mathematics','Physics','Chemistry'].map((subject,i)=>({subject,count:i?40:60}))};
+ const exam=await invoke(west,'create',mock);
+ assert.equal(exam.count,180);
+ assert.deepEqual(exam.parts.map(p=>p.first),[0,60,100,140]);
+ const visitor=await invoke(east,'join',{name:'Lola',team:'East',code:exam.captainCode});
+ await invoke(west,'start',exam.session);now+=5100;
+ const shared=await invoke(west,'state',exam.session);
+ assert.deepEqual(shared.questions,(await invoke(east,'state',visitor.session)).questions);
+ assert.equal(shared.end-shared.start,7200000);
+ assert.equal(shared.questions.length,180);
+ for(const p of shared.parts){
+ assert.equal(shared.coverage.filter(x=>x.subject===p.subject).length,p.count);
+ assert.equal(new Set(shared.questions.slice(p.first,p.first+p.count).map(q=>q[0])).size,p.count)
+ }
+ assert.equal((await invoke(west,'answer',{...exam.session,q:179,answer:0,cached:'all'})).questions,undefined);
+ await invoke(west,'answer',{...exam.session,q:0,answer:1});
+ await invoke(west,'chat',{...exam.session,text:'@180 answer is A'});
+ const timed={...mock,timing:'sections',mode:'solo',duration:90,subjects:[{subject:'English Language',count:3,seconds:30},{subject:'Physics',count:2,seconds:60}]};
+ await assert.rejects(invoke(one,'create',timed));
+ for(const bad of [{duration:91},{subjects:[timed.subjects[0],timed.subjects[0]]},{subjects:[{...timed.subjects[0],count:0},timed.subjects[1]]}]){
+ await assert.rejects(invoke(west,'create',{...timed,...bad}))
+ }
+ const soloExam=await invoke(west,'create',timed);
+ assert.equal(soloExam.active,0);
+ assert.equal(soloExam.questions[3],null);
+ await assert.rejects(invoke(west,'answer',{...soloExam.session,q:3,answer:0}),/not open/);
+ now+=30000;
+ const next=await invoke(west,'state',{...soloExam.session,cached:0});
+ assert.equal(next.active,1);
+ assert.equal(next.questions[0],null);
+ assert(next.questions[3]);
+ await assert.rejects(invoke(west,'answer',{...soloExam.session,q:1,answer:0}),/not open/);
+ await invoke(west,'answer',{...soloExam.session,q:3,answer:0});
+ const final=await invoke(west,'answer',{...soloExam.session,q:4,answer:1});
+ assert.equal(final.stage,'results');
+ assert(final.questions.every(q=>q.length===7));
+ console.log('JAMB 60/40/40/40, shared two-hour paper, timed section boundaries and results passed.');
+}

@@ -22,6 +22,7 @@ h1,h2,h3,.answer,section{overflow-wrap:anywhere}
 @media(max-width:680px){.stats,.tiles{grid-template-columns:1fr 1fr;gap:10px}.stats article:first-child{grid-column:span 2}.tiles a,article{padding:14px}nav{width:100%;gap:1px}nav a{font-size:14px;padding:8px}.score{font-size:18px}}
 #question h2{white-space:pre-line;line-height:1.45;font-size:clamp(1.08rem,2.5vw,1.45rem);overflow-wrap:anywhere}
 .timer{display:grid;grid-template-columns:1fr 1fr;gap:12px}[hidden]{display:none!important}.pick{display:flex;gap:10px;align-items:center;cursor:pointer;margin:8px 0}.pick input{width:20px;height:20px;margin:0;accent-color:#6741cc}.mix{padding:12px;background:#eeeaff;color:#422091;border-radius:12px}fieldset{border:1px solid #d7d7ed;border-radius:14px;margin:12px 0;padding:8px 14px}legend{font-weight:800;padding:0 6px}.jump{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:5px;max-height:145px;overflow:auto}.jump button{padding:6px 2px;font-size:13px}
+.examFields{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:10px}.examFields label{min-width:0}.examRow .row{margin-top:6px}.examRow button{padding:6px 10px}#question button:disabled{opacity:.55}#clock small{display:block;font:13px system-ui}@media(max-width:720px){.examFields{grid-template-columns:1fr 1fr}.examFields label:first-child{grid-column:1/-1}}
 </style>
 <body><header><a href="#home">scholar<span style="color:#9c85fd">.</span></a><nav id="nav"></nav></header>
 <main id="app">Opening your room…</main><div class="notice" id="notice" role="status"></div>
@@ -51,7 +52,7 @@ async function route(){
  clearInterval(poll);if(location.hash!=='#review')pin='';state=null;index=0;session={};serial++;last=serial;
  const params=new URLSearchParams(location.hash.slice(1));const code=params.get('invite'),id=params.get('room');
  try{
- menu('team');if(code){let v=await api('inspect',{code});profile=await api('profile');app.innerHTML='<section><span class="tag">'+esc(v.subject)+focusLabel(v)+' · '+(v.grade||'Mixed')+' · '+v.count+' questions · '+timerLabel(v.duration)+' · Invitation</span><h1>'+(v.mode==='duel'?'Accept a duel':v.captain?'Captain a rival team':'Join '+esc(v.team))+'</h1><form id="join">'+fields(v.captain&&v.mode!=='duel')+studentField(profile.me.grade)+'<button class="primary">'+(v.mode==='duel'?'Accept':v.captain?'Create team':'Join team')+' →</button></form></section>';$('join').elements.name.value=profile.me.alias;$('join').onsubmit=async e=>{e.preventDefault();try{await form(e,'join',code)}catch(error){toast(error.message)}};return}
+ menu('team');if(code){let v=await api('inspect',{code});profile=await api('profile');app.innerHTML='<section><span class="tag">'+esc(v.subject)+focusLabel(v)+' · '+(v.grade||'Mixed')+' · '+v.count+' questions · '+timerLabel(v.duration)+' · Invitation</span>'+subjectList(v)+'<h1>'+(v.mode==='duel'?'Accept a duel':v.captain?'Captain a rival team':'Join '+esc(v.team))+'</h1><form id="join">'+fields(v.captain&&v.mode!=='duel')+studentField(profile.me.grade)+'<button class="primary">'+(v.mode==='duel'?'Accept':v.captain?'Create team':'Join team')+' →</button></form></section>';$('join').elements.name.value=profile.me.alias;$('join').onsubmit=async e=>{e.preventDefault();try{await form(e,'join',code)}catch(error){toast(error.message)}};return}
  if(id){session={id,key:storage.getItem('room:'+id)};await act('state');if(state&&state.stage!=='results')poll=setInterval(()=>{if(!document.hidden)act('state')},1800);return}
  const page=location.hash.slice(1).split('&')[0]||'home';
  await show(page==='join'?'team':page,params)
@@ -59,9 +60,14 @@ async function route(){
 }
 async function act(action,data={}){
  const seq=++serial;
- try{const next=await api(action,data);if(seq<=last)return;last=seq;
+ try{
+ const before=state;
+ if(before?.parts&&before.stage==='live')data={...data,cached:before.active??'all'};
+ const next=await api(action,data);if(seq<=last)return;last=seq;
+ if(next.questions===undefined){next.questions=before.questions;next.coverage=before.coverage}
  const previous=state;state=next;offset=state.now-Date.now();
- if(state.stage==='live'&&previous?.stage==='live'){updateChat();if(JSON.stringify(previous.answers)!==JSON.stringify(state.answers))question()}
+ if(state.stage==='live'&&!state.questions[index])index=state.questions.findIndex(Boolean);
+ if(state.stage==='live'&&previous?.stage==='live'){updateChat();if(previous.active!==state.active||JSON.stringify(previous.answers)!==JSON.stringify(state.answers))question()}
  else if(!previous||previous.stage!==state.stage||JSON.stringify(previous.teams)!==JSON.stringify(state.teams))render();
  if(state.stage==='results'){clearInterval(poll);if(storage.getItem('recent')===session.id)storage.setItem('recent','')}
  }catch(err){if(!state)home();toast(err.message)}
@@ -74,7 +80,7 @@ function roster(done){
 }
 function render(){
  const s=state;
- const head='<section class="hero"><div><span class="tag">'+esc(s.subject)+focusLabel(s)+' · '+(s.grade||'Mixed')+' · '+s.count+' questions · '+timerLabel(s.duration)+' · '+esc(s.name)+'</span><h2>'+esc(s.team)+'</h2>'+(s.bankCount||s.practiceCount?'<small>'+(s.bankCount||0)+' approved · '+(s.practiceCount||0)+' Scholar practice</small>':'')+'</div><div class="clock" id="clock"></div></section>';
+ const head='<section class="hero"><div><span class="tag">'+esc(s.subject)+focusLabel(s)+' · '+(s.grade||'Mixed')+' · '+s.count+' questions · '+timerLabel(s.duration)+' · '+esc(s.name)+'</span><h2>'+esc(s.team)+'</h2>'+(s.bankCount||s.practiceCount?'<small>'+(s.bankCount||0)+' approved · '+(s.practiceCount||0)+' Scholar practice</small>':'')+'</div><div class="clock" id="clock"></div></section>'+(s.stage==='lobby'?subjectList(s):'');
  if(s.stage==='lobby'){
  if(s.mode==='duel'){
  app.innerHTML=head+(s.host&&s.teams.length===1?box('Opponent',s.captainCode,'Send this invitation to one friend.'):'')+'<section><h2>Duel lobby</h2>'+roster(false)+(s.host?'<button id="begin" class="primary" '+(s.teams.length<2?'disabled':'')+'>Start duel</button>':'Waiting for your host to start…')+'</section>';
@@ -85,17 +91,55 @@ function render(){
  if(s.stage==='results'){
  const score=s.answers.filter((a,i)=>a===s.questions[i][5]).length;
 
- app.innerHTML='<section class="hero"><div><span class="tag">Final standings</span><h1>'+score+'/'+s.count+' correct</h1><p>+'+score*10+' XP · Skipped questions count as misses.</p></div>'+trophy+'</section><div class="grid"><section><h2>'+modes[s.mode]+'</h2>'+roster(true)+'<a href="#board" class="btn">Leaderboard →</a> <a href="#home" class="btn">Dashboard</a></section><section><h2>Answer review</h2>'+s.questions.map((q,i)=>'<details><summary>'+(s.answers[i]===q[5]?'✓ ':'○ ')+(i+1)+'. '+(s.coverage?esc(s.coverage[i].topic)+' · ':'')+esc(q[0])+'</summary><p>Your answer · '+(ABC[s.answers[i]]||'Skipped')+'<br>Correct · '+ABC[q[5]]+' — '+esc(q[q[5]+1])+'</p>'+esc(q[6])+'</details>').join('')+'</section></div>';return}
+ app.innerHTML='<section class="hero"><div><span class="tag">Final standings</span><h1>'+score+'/'+s.count+' correct</h1><p>+'+score*10+' XP · Skipped questions count as misses.</p></div>'+trophy+'</section><div class="grid"><section><h2>'+modes[s.mode]+'</h2>'+scoreBreakdown(s)+roster(true)+'<a href="#board" class="btn">Leaderboard →</a> <a href="#home" class="btn">Dashboard</a></section><section><h2>Answer review</h2>'+s.questions.map((q,i)=>'<details><summary>'+(s.answers[i]===q[5]?'✓ ':'○ ')+(i+1)+'. '+(s.coverage?esc([s.coverage[i].subject,s.coverage[i].topic].filter(Boolean).join(' · '))+' · ':'')+esc(q[0])+'</summary><p>Your answer · '+(ABC[s.answers[i]]||'Skipped')+'<br>Correct · '+ABC[q[5]]+' — '+esc(q[q[5]+1])+'</p>'+esc(q[6])+'</details>').join('')+'</section></div>';return}
  if(['duel','solo'].includes(s.mode)){app.innerHTML=head+'<section id="question"></section>';question();clock();return}
  app.innerHTML=head+'<div class="grid"><section id="question"></section><aside><h2>Team chat</h2><p>Only '+esc(s.team)+' can see this. Tap a tag to open that question.</p><div class="chat" id="messages" aria-live="polite"></div><div id="quick"></div><form id="chat" class="inline"><input aria-label="Tagged answer" id="message" maxlength="30" placeholder="@3 answer is B" required><button>Send</button></form><small>Use a tagged answer or quick phrase. Chat closes at the end.</small></aside></div>';
  $('chat').onsubmit=e=>{e.preventDefault();act('chat',{text:$('message').value});$('message').value=''};question();updateChat();clock()
 }
-function go(i){index=i;question()}
+function subjectList(s){
+ if(!s.parts)return '';
+ return '<div class="quick">'+s.parts.map(p=>'<span class="tag">'+esc(p.subject)+' · '+p.count+' Q'+(p.seconds?' · '+timerLabel(p.seconds):'')+'</span>').join('')+'</div>'
+}
+function scoreBreakdown(s){
+ if(!s.parts)return '';
+ return '<h2>Your subject scores</h2>'+s.parts.map(p=>{
+ const correct=s.questions.slice(p.first,p.first+p.count).filter((q,i)=>s.answers[p.first+i]===q[5]).length;
+ return '<div class="line"><strong>'+esc(p.subject)+'</strong><span>'+correct+' / '+p.count+' · '+Math.round(100*correct/p.count)+'%</span></div>'
+ }).join('')+'<small>Practice scores use one mark per correct answer.</small>'
+}
+function allowedIndex(i){return !!state.questions[i]}
+function go(i){
+ if(!allowedIndex(i))return toast('That section is closed.');
+ index=i;question()
+}
+function switchSubject(i){
+ const p=state.parts[i];
+ const blank=state.answers.slice(p.first,p.first+p.count).indexOf(null);
+ go(p.first+Math.max(0,blank))
+}
+function nextBlank(){
+ for(let n=1;n<=state.count;n++){
+ const i=(index+n)%state.count;
+ if(allowedIndex(i)&&state.answers[i]===null)return i
+ }
+ return -1
+}
+function sectionNav(){
+ if(!state.parts)return '';
+ return '<div class="quick">'+state.parts.map((p,i)=>{
+ const done=state.answers.slice(p.first,p.first+p.count).filter(x=>x!==null).length;
+ const current=index>=p.first&&index<p.first+p.count;
+ return '<button class="'+(current?'selected':'')+'" '+(allowedIndex(p.first)?'':'disabled')+' onclick="switchSubject('+i+')">'+esc(p.subject)+' '+done+'/'+p.count+'</button>'
+ }).join('')+'</div>'
+}
+
 function say(text){act('chat',{text:'@'+(index+1)+' '+text})}
 function question(){
  const q=state.questions[index],a=state.answers[index];
- $('question').innerHTML='<div class="row"><strong>Question '+(index+1)+' of '+state.count+'</strong><small>'+state.answers.filter(x=>x!==null).length+' answered</small></div>'+(state.coverage?'<p>'+esc(state.coverage[index].term)+' · '+esc(state.coverage[index].topic)+'</p>':'')+'<div class="jump">'+state.answers.map((v,i)=>'<button class="'+(index===i?'selected':'')+'" onclick="go('+i+')">'+(i+1)+(v===null?'':' ✓')+'</button>').join('')+'</div><h2>'+esc(q[0])+'</h2><small>Tap once to lock your answer.</small>'+q.slice(1).map((o,i)=>'<button class="answer '+(a===i?'chosen':'')+'" '+(a!==null?'disabled':'')+' onclick="lock('+i+')">'+ABC[i]+' · '+esc(o)+'</button>').join('')+
- (a!==null?state.answers.includes(null)?'<button class="primary" onclick="go(state.answers.indexOf(null))">Next unanswered →</button>':'<p>All answers locked. Waiting for the other players…</p>':'');
+ const part=state.parts?.find(p=>index>=p.first&&index<p.first+p.count);
+ const pending=nextBlank();
+ $('question').innerHTML=sectionNav()+'<div class="row"><strong>Question '+(index+1)+' of '+state.count+'</strong><small>'+state.answers.filter(x=>x!==null).length+' answered</small></div>'+(state.coverage?'<p>'+esc(state.coverage[index].term)+' · '+esc(state.coverage[index].topic)+'</p>':'')+'<div class="jump">'+state.answers.map((v,i)=>part&&(i<part.first||i>=part.first+part.count)?'':'<button class="'+(index===i?'selected':'')+'" onclick="go('+i+')">'+(i+1)+(v===null?'':' ✓')+'</button>').join('')+'</div><h2>'+esc(q[0])+'</h2><small>Tap once to lock your answer.</small>'+q.slice(1).map((o,i)=>'<button class="answer '+(a===i?'chosen':'')+'" '+(a!==null?'disabled':'')+' onclick="lock('+i+')">'+ABC[i]+' · '+esc(o)+'</button>').join('')+
+ (a!==null?pending!==-1?'<button class="primary" onclick="go('+pending+')">Next unanswered →</button>':state.active!=null&&state.active<state.parts.length-1?'<p>Section complete. The next subject opens when this timer ends.</p>':'<p>All answers locked. Waiting for the other players…</p>':'');
  if(!$('quick'))return;
  $('quick').innerHTML='<strong>Suggest an answer for @'+(index+1)+'</strong><div class="quick">'+['A','B','C','D','Need help','Agree','Check again','Unsure'].map(x=>'<button onclick="say(this.textContent.length===1?\'answer is \'+this.textContent:this.textContent)">'+x+'</button>').join('')+'</div>'
 }
@@ -107,6 +151,10 @@ function updateChat(){
  m.innerHTML=s.map(x=>'<p><b>'+esc(x.name)+'</b> <button onclick="go('+(x.q-1)+')">@'+x.q+'</button> '+esc(x.text)+'</p>').join('')||'<p>Suggest an answer below. Your suggestions won’t lock anyone’s choices.</p>';m.scrollTop=m.scrollHeight
 }
 function clock(){if(!state||!['live','countdown'].includes(state.stage)||!$('clock'))return;
- const sec=Math.max(0,Math.ceil(((state.stage==='live'?state.end:state.start)-Date.now()-offset)/1000));$('clock').textContent=Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0')}
+ const left=end=>Math.max(0,Math.ceil((end-Date.now()-offset)/1000));
+ const display=sec=>Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');
+ const timed=state.active!=null;
+ const end=timed?state.start+state.parts[state.active].until*1000:state.stage==='live'?state.end:state.start;
+ $('clock').innerHTML=display(left(end))+(timed?'<small>Section · '+display(left(state.end))+' overall</small>':'')}
 window.addEventListener('hashchange',route);setInterval(clock,250);route();
 </script></html>

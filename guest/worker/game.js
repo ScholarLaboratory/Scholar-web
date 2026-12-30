@@ -40,19 +40,64 @@ function enter(s,t,d,key){
  requireThat(!t.players.some(p=>p.name.toLowerCase()===name.toLowerCase()),'Pick another nickname.');
  t.players.push({name,key,uid:d.uid,answers:Array(s.ids.length).fill(null)})
 }
+// Each exam section occupies a contiguous range in the shared question snapshot.
+// With separate clocks the ranges open at fixed offsets from the server start.
+function currentPart(s,now){
+ if(!s.parts?.[0].seconds||!s.start||now<s.start||now>=s.end)return null;
+ return s.parts.findIndex(p=>now<s.start+p.until*1000)
+}
+function partContains(part,q){return q>=part.first&&q<part.first+part.count}
+async function examPaper(d){
+ requireThat(!d.setId&&!d.sections&&d.source==='practice'&&allowed(d.student,d.grade),'Select a compatible class for the exam.');
+ requireThat(Array.isArray(d.subjects)&&d.subjects.length>=2&&d.subjects.length<=Object.keys(outline[d.grade]).length,'Choose two or more different subjects.');
+ const timed=d.timing==='sections',parts=[],names=new Set();
+ requireThat(timed||d.timing==='shared','Choose a timer mode.');
+ let total=0,until=0;
+ for(const row of d.subjects){
+ const {subject,count,seconds}=row||{};
+ requireThat(typeof subject==='string'&&available(subject,d.grade)&&!names.has(subject),'Use different subjects offered at this level.');
+ requireThat(Number.isSafeInteger(count)&&count>0,'Enter a positive question count for '+subject+'.');
+ if(timed)requireThat(Number.isInteger(seconds)&&seconds>0&&seconds<=10800,'Set a time for '+subject+'.');
+ names.add(subject);
+ until+=timed?seconds:0;
+ parts.push({subject,count,first:total,seconds:timed?seconds:0,until});
+ total+=count
+ }
+ requireThat(!timed||until===d.duration,'Subject times must add up to the exam duration.');
+ const cards=[],coverage=[];
+ for(const part of parts){
+ const subject=part.subject;
+ const sections=Object.entries(outline[d.grade][subject].terms).flatMap(([term,list])=>list.map(topic=>({term,topic})));
+ let paper;
+ try{paper=await buildPaper({...d,subject,sections,count:part.count})}
+ catch(e){throw Error(subject+' — '+e.message)}
+ for(const item of paper){
+ cards.push(item.card);
+ coverage.push({...item.section,subject})
+ }
+ }
+ d.subject=parts.map(p=>p.subject).join(' + ');
+ d.term=timed?'Timed sections':'Shared timer';
+ d.topic=parts.length+' subjects';
+ return {cards,coverage,parts}
+}
 function phase(s,now){
  if(!s.start)return 'lobby';
  if(now<s.start)return 'countdown';
- return now>=s.end||s.teams.every(t=>t.players.every(p=>p.answers.every(a=>a!==null)))?'results':'live'
+ const index=currentPart(s,now);
+ const first=index===null?0:s.parts[index].first;
+ return now>=s.end||s.teams.every(t=>t.players.every(p=>p.answers.every((a,i)=>i<first||a!==null)))?'results':'live'
 }
-function view(s,key,now){
+function view(s,key,now,cached){
  const me=s.teams.flatMap(t=>t.players).find(p=>p.key===key);
  requireThat(me,'This player session is unavailable.');
  const own=s.teams.find(t=>t.players.includes(me)),stage=phase(s,now),done=stage==='results',host=s.host===key;
  const qs=s.cards||s.ids.map(i=>banks[s.subject][i]);
- return {coverage:s.coverage,practiceCount:s.practiceCount,bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
+ const active=currentPart(s,now);
+ const reuse=stage==='live'&&s.parts&&cached===(active??'all');
+ return {parts:s.parts,active,coverage:reuse?undefined:s.coverage,practiceCount:s.practiceCount,bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
  ...(stage==='lobby'?{teamCode:own.code,...(host?{captainCode:s.captain}:{})}:{}),
- questions:done?qs:stage==='live'?qs.map(q=>q.slice(0,5)):[],
+ questions:reuse?undefined:done?qs:stage==='live'?qs.map((q,i)=>active===null||partContains(s.parts[active],i)?q.slice(0,5):null):[],
  answers:me.answers,chat:stage==='live'?own.chat:[],
  teams:s.teams.map(t=>{
  const players=t.players.map(p=>({name:p.name,...(done?{score:p.answers.filter((a,i)=>a===qs[i][5]).length}:{})}));
@@ -158,11 +203,12 @@ export async function game(db,d){
  const sql=(q,...args)=>db.prepare(q).bind(...args);
  const now=Date.now(),key=crypto.randomUUID();
  if(d.action==='create'){
- requireThat((d.setId||available(d.subject,d.grade)||(!d.grade&&Object.hasOwn(banks,d.subject)))&&Number.isInteger(d.duration)&&d.duration>=1&&d.duration<=10800,'Choose a subject and a time between 1 second and 180 minutes.');
+ requireThat((d.subjects!==undefined||d.setId||available(d.subject,d.grade)||(!d.grade&&Object.hasOwn(banks,d.subject)))&&Number.isInteger(d.duration)&&d.duration>=1&&d.duration<=10800,'Choose a subject and a time between 1 second and 180 minutes.');
  requireThat(d.count==null||(Number.isSafeInteger(d.count)&&d.count>0),'Enter a positive whole question count.');
  const id=crypto.randomUUID();
  const mode=['duel','solo','school','class','team'].includes(d.mode)?d.mode:'team';
- let cards=null,bankCount=0,coverage;
+ let cards=null,bankCount=0,coverage,parts;
+ if(d.subjects!==undefined)({cards,coverage,parts}=await examPaper(d));
  if(d.sections!==undefined){
  const paper=await buildPaper(d);
  cards=paper.map(p=>p.card);
@@ -201,7 +247,7 @@ export async function game(db,d){
  requireThat(cards.length===count,'Only '+cards.length+' questions available. Mix topics or lower the count.');
  }
  }
- const s={coverage,practiceCount:!d.setId&&cards&&['mixed','practice'].includes(source)?cards.length-bankCount:0,bankCount,...(cards?{term:d.term,topic:d.topic,level:d.level}:{}),grade:d.grade,mode,cards,subject:d.subject,duration:d.duration,host:key,captain:code(),teams:[],ids:cards?cards.map((_,i)=>i):shuffled([0,1,2,3,4,5,6,7]).slice(0,[3,5,8].includes(d.count)?d.count:5)};
+ const s={parts,coverage,practiceCount:!d.setId&&cards&&['mixed','practice'].includes(source)?cards.length-bankCount:0,bankCount,...(cards?{term:d.term,topic:d.topic,level:d.level}:{}),grade:d.grade,mode,cards,subject:d.subject,duration:d.duration,host:key,captain:code(),teams:[],ids:cards?cards.map((_,i)=>i):shuffled([0,1,2,3,4,5,6,7]).slice(0,[3,5,8].includes(d.count)?d.count:5)};
  enter(s,team(s,d),d,key);
  requireThat(new TextEncoder().encode(JSON.stringify(s)).length+s.ids.length*400<1800000,'This paper is too large for a room. Reduce the question count.');
  if(mode==='solo'){s.start=Date.now();s.end=s.start+s.duration*1000}
@@ -221,7 +267,7 @@ export async function game(db,d){
  const existing=s.teams.find(t=>t.code===c);
  requireThat(stage==='lobby'&&(captain||existing),'This invitation is closed.');
  requireThat(s.mode!=='duel'||(captain&&s.teams.length===1),'Both duel places are taken.');
- if(d.action==='inspect')return {count:s.ids.length,duration:s.duration,practiceCount:s.practiceCount,bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||'team',captain,team:existing?.name,subject:s.subject};
+ if(d.action==='inspect')return {parts:s.parts,count:s.ids.length,duration:s.duration,practiceCount:s.practiceCount,bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||'team',captain,team:existing?.name,subject:s.subject};
  requireThat(!s.grade||allowed(d.student,s.grade),'This match is for '+s.grade+'. Choose a room that matches your class.');
  const t=captain?team(s,d):existing;
  if(captain)add=t.code;
@@ -235,20 +281,23 @@ export async function game(db,d){
  await award(db,id,s);s.awarded=true;
  await sql('UPDATE rooms SET state=?, version=version+1 WHERE id=? AND version=?',JSON.stringify(s),id,row.version).run()
  }
- return view(s,d.key,time);
+ return view(s,d.key,time,d.cached);
  }
  if(d.action==='start'){
  requireThat(s.host===d.key&&stage==='lobby'&&s.teams.length>=2,'Only the host can start once two teams join.');
  s.start=time+5000;s.end=s.start+s.duration*1000
  }else{
  requireThat(stage==='live','The round is not live.');
+ const active=currentPart(s,time);
  if(d.action==='answer'){
+ requireThat(active===null||partContains(s.parts[active],d.q),'That subject is not open.');
  requireThat(Number.isInteger(d.q)&&d.q>=0&&d.q<s.ids.length&&me.answers[d.q]===null&&[0,1,2,3].includes(d.answer),'This answer is already locked or invalid.');
  me.answers[d.q]=d.answer
  }else if(d.action==='chat'){
  requireThat(!['duel','solo'].includes(s.mode),'Chat is for teams only.');
  const m=String(d.text).trim().match(/^@([1-9][0-9]*) +(answer is [a-d]|[a-d]|agree|check again|need help|why|unsure|good job|let me try)[.!?]?$/i);
  requireThat(m&&Number(m[1])<=s.ids.length,'Use the question number and a quick message, e.g. @3 answer is B.');
+ requireThat(active===null||partContains(s.parts[active],Number(m[1])-1),'Tag a question in the current subject.');
  requireThat(!me.last||time-me.last>=900,'Give teammates a second.');
  me.last=time;
  own.chat.push({q:Number(m[1]),name:me.name,text:m[2],at:time});own.chat=own.chat.slice(-40)
@@ -258,7 +307,7 @@ export async function game(db,d){
  const result=add?(await db.batch([update,sql('INSERT INTO invites SELECT ?,? WHERE changes()=1',add,id)]))[0]:await update.run();
  if(result.meta.changes===1){
  if(phase(s,time)==='results'&&d.uid)await award(db,id,s);
- return {...(invite?{session:{id,key}}:{}),...view(s,invite?key:d.key,time)}}
+ return {...(invite?{session:{id,key}}:{}),...view(s,invite?key:d.key,time,d.cached)}}
  }
  throw Error('Room is busy. Try again.')
 }

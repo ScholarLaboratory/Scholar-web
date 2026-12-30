@@ -29,3 +29,7 @@ Exam-style practice is the default for new topic rounds. The quick drills option
 ## Custom competitions
 
 Hosts can enter the exact number of questions and a shared timer (1 second through 180 minutes). Mixed papers use the exam practice bank at one subject, class and difficulty. The picker accepts multiple term/topic selections. The server shuffles and draws evenly, redistributes unused capacity, skips repeated prompts and refuses undersized papers. If fewer questions than selections are requested it samples a subset. The finished room stores the chosen cards and each question’s term and topic. Quick drills allow up to eight questions. Approved sets can be sampled or used whole.
+
+## Multi-subject exams
+
+Open /play#team&exam=jamb or /play#solo&exam=jamb. The JAMB preset uses 60 English, 40 Maths, 40 Physics and 40 Chemistry questions in 120 minutes. Choose a different class for a custom school paper. Each subject draws across all available terms for the selected standard and difficulty. One clock allows free navigation. Separate timers open each subject at the same server-defined offset for every player. The end of one section automatically opens the next, and the sum of allocations may not exceed 180 minutes. Each correct answer earns one raw mark. These are unofficial practice scores.
