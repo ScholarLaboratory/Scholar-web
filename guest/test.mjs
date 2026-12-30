@@ -184,6 +184,7 @@ console.log('Bank approval, filtering, deduplication, fill, revocation and room 
 assert.equal(mixed.practiceCount,1);
 assert(!html.includes('A leaf cell has lost'));
 for(const [grade,subject,term,topic] of [
+ ['JAMB','Mathematics','Revision 1','Volume'],
  ['JSS2','Mathematics','Term 2','Linear equations'],
  ['JSS1','English Language','Term 1','Parts of speech'],
  ['SS1','Biology','Term 1','Cell structure'],
@@ -198,6 +199,7 @@ for(const [grade,subject,term,topic] of [
  assert(availability.practice>=8);
  const round=await invoke(player,'create',params);
  assert.equal(round.practiceCount,8);
+ if(topic==='Volume')assert.equal(new Set(round.questions.map(q=>q[0].replace(/\d+/g,'#'))).size,8);
  assert(round.questions.every(q=>!/Which entry matches|revision card pairs|Match these clues|Report 5k|Add .* to the result/.test(q[0])));
  if(subject==='Biology'&&level==='Expert')assert(round.questions.some(q=>q[0].includes('Two identical leaf samples')));
  assert.equal(new Set(round.questions.map(q=>q[0])).size,8);

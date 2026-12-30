@@ -131,6 +131,22 @@ async function drawPractice(d,count,existing){
  const seen=new Set(existing.map(q=>q[0].trim().toLowerCase()));
  const fresh=q=>!seen.has(q[0].trim().toLowerCase());
  let selection=shuffled([...pack]).filter(fresh);
+ // Cycle through problem types before reusing a numerical variant.
+ if(d.subject==='Mathematics'&&d.topic==='Volume'){
+ const groups=new Map();
+ for(const card of selection){
+ const family=card[0].replace(/\d+/g,'#');
+ if(!groups.has(family))groups.set(family,[]);
+ groups.get(family).push(card)
+ }
+ selection=[];
+ while(groups.size){
+ for(const [family,cards] of groups){
+ selection.push(cards.pop());
+ if(!cards.length)groups.delete(family)
+ }
+ }
+ }
  if(hasScenes){
  // Draw different situations before reversing an earlier question.
  // Reserve space for reasoning and calculations in short rounds.
