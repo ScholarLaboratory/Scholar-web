@@ -21,6 +21,7 @@ h1,h2,h3,.answer,section{overflow-wrap:anywhere}
 .hero .quick{margin-top:22px}.hero .btn:not(.warm){background:#fff;color:#4222b6}
 @media(max-width:680px){.stats,.tiles{grid-template-columns:1fr 1fr;gap:10px}.stats article:first-child{grid-column:span 2}.tiles a,article{padding:14px}nav{width:100%;gap:1px}nav a{font-size:14px;padding:8px}.score{font-size:18px}}
 #question h2{white-space:pre-line;line-height:1.45;font-size:clamp(1.08rem,2.5vw,1.45rem);overflow-wrap:anywhere}
+.timer{display:grid;grid-template-columns:1fr 1fr;gap:12px}[hidden]{display:none!important}.pick{display:flex;gap:10px;align-items:center;cursor:pointer;margin:8px 0}.pick input{width:20px;height:20px;margin:0;accent-color:#6741cc}.mix{padding:12px;background:#eeeaff;color:#422091;border-radius:12px}fieldset{border:1px solid #d7d7ed;border-radius:14px;margin:12px 0;padding:8px 14px}legend{font-weight:800;padding:0 6px}.jump{display:grid;grid-template-columns:repeat(auto-fit,minmax(44px,1fr));gap:5px;max-height:145px;overflow:auto}.jump button{padding:6px 2px;font-size:13px}
 </style>
 <body><header><a href="#home">scholar<span style="color:#9c85fd">.</span></a><nav id="nav"></nav></header>
 <main id="app">Opening your room…</main><div class="notice" id="notice" role="status"></div>
@@ -31,6 +32,7 @@ const trophy='<svg viewBox="0 0 200 150" aria-hidden="true"><circle cx="100" cy=
 let session={},state,index=0,offset=0,serial=0,last=0,poll,toastTimer;
 function toast(s){$('notice').textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('notice').textContent='',4200)}
 /*APP*/
+function timerLabel(t){return [t>=60?Math.floor(t/60)+' min':'',t%60?t%60+' sec':''].filter(Boolean).join(' ')}
 function invite(code){return (document.body.dataset.share||location.origin)+'/#invite='+code}
 async function api(action,data={}){
  const r=await fetch(document.body.dataset.endpoint||'/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...session,...data,action,guest})});
@@ -39,7 +41,7 @@ async function api(action,data={}){
 function home(){app.innerHTML='<section><h2>Room unavailable</h2><a class="btn" href="#home">Dashboard</a></section>'}
 function fields(team){return '<label>Nickname<input required name="name" minlength="2" maxlength="24" placeholder="e.g. StarFox"></label>'+(team?'<label>Team or school alias<input required name="team" minlength="2" maxlength="24" placeholder="e.g. Cedar Comets"></label>':'')}
 async function form(e,action,code,extra={}){
- e.preventDefault();const f=e.target,b=f.querySelector('button');b.disabled=true;
+ e.preventDefault();const f=e.target,b=e.submitter||f.querySelector('button.primary')||f.querySelector('button');b.disabled=true;
  try{const d=Object.fromEntries(new FormData(f));if(d.duration)d.duration=Number(d.duration);
  if(d.student&&profile?.me.grade!==d.student)await api('grade',{grade:d.student});
  const r=await api(action,{...d,code,...extra});const {id,key}=r.session;storage.setItem('room:'+id,key);storage.setItem('recent',id);location.hash='room='+id
@@ -49,7 +51,7 @@ async function route(){
  clearInterval(poll);if(location.hash!=='#review')pin='';state=null;index=0;session={};serial++;last=serial;
  const params=new URLSearchParams(location.hash.slice(1));const code=params.get('invite'),id=params.get('room');
  try{
- menu('team');if(code){let v=await api('inspect',{code});profile=await api('profile');app.innerHTML='<section><span class="tag">'+esc(v.subject)+focusLabel(v)+' · '+(v.grade||'Mixed')+' · Invitation</span><h1>'+(v.mode==='duel'?'Accept a duel':v.captain?'Captain a rival team':'Join '+esc(v.team))+'</h1><form id="join">'+fields(v.captain&&v.mode!=='duel')+studentField(profile.me.grade)+'<button class="primary">'+(v.mode==='duel'?'Accept':v.captain?'Create team':'Join team')+' →</button></form></section>';$('join').elements.name.value=profile.me.alias;$('join').onsubmit=async e=>{e.preventDefault();try{await form(e,'join',code)}catch(error){toast(error.message)}};return}
+ menu('team');if(code){let v=await api('inspect',{code});profile=await api('profile');app.innerHTML='<section><span class="tag">'+esc(v.subject)+focusLabel(v)+' · '+(v.grade||'Mixed')+' · '+v.count+' questions · '+timerLabel(v.duration)+' · Invitation</span><h1>'+(v.mode==='duel'?'Accept a duel':v.captain?'Captain a rival team':'Join '+esc(v.team))+'</h1><form id="join">'+fields(v.captain&&v.mode!=='duel')+studentField(profile.me.grade)+'<button class="primary">'+(v.mode==='duel'?'Accept':v.captain?'Create team':'Join team')+' →</button></form></section>';$('join').elements.name.value=profile.me.alias;$('join').onsubmit=async e=>{e.preventDefault();try{await form(e,'join',code)}catch(error){toast(error.message)}};return}
  if(id){session={id,key:storage.getItem('room:'+id)};await act('state');if(state&&state.stage!=='results')poll=setInterval(()=>{if(!document.hidden)act('state')},1800);return}
  const page=location.hash.slice(1).split('&')[0]||'home';
  await show(page==='join'?'team':page,params)
@@ -72,7 +74,7 @@ function roster(done){
 }
 function render(){
  const s=state;
- const head='<section class="hero"><div><span class="tag">'+esc(s.subject)+focusLabel(s)+' · '+(s.grade||'Mixed')+' · '+s.duration/60+' min · '+esc(s.name)+'</span><h2>'+esc(s.team)+'</h2>'+(s.bankCount||s.practiceCount?'<small>'+(s.bankCount||0)+' approved · '+(s.practiceCount||0)+' Scholar practice</small>':'')+'</div><div class="clock" id="clock"></div></section>';
+ const head='<section class="hero"><div><span class="tag">'+esc(s.subject)+focusLabel(s)+' · '+(s.grade||'Mixed')+' · '+s.count+' questions · '+timerLabel(s.duration)+' · '+esc(s.name)+'</span><h2>'+esc(s.team)+'</h2>'+(s.bankCount||s.practiceCount?'<small>'+(s.bankCount||0)+' approved · '+(s.practiceCount||0)+' Scholar practice</small>':'')+'</div><div class="clock" id="clock"></div></section>';
  if(s.stage==='lobby'){
  if(s.mode==='duel'){
  app.innerHTML=head+(s.host&&s.teams.length===1?box('Opponent',s.captainCode,'Send this invitation to one friend.'):'')+'<section><h2>Duel lobby</h2>'+roster(false)+(s.host?'<button id="begin" class="primary" '+(s.teams.length<2?'disabled':'')+'>Start duel</button>':'Waiting for your host to start…')+'</section>';
@@ -83,7 +85,7 @@ function render(){
  if(s.stage==='results'){
  const score=s.answers.filter((a,i)=>a===s.questions[i][5]).length;
 
- app.innerHTML='<section class="hero"><div><span class="tag">Final standings</span><h1>'+score+'/'+s.count+' correct</h1><p>+'+score*10+' XP · Skipped questions count as misses.</p></div>'+trophy+'</section><div class="grid"><section><h2>'+modes[s.mode]+'</h2>'+roster(true)+'<a href="#board" class="btn">Leaderboard →</a> <a href="#home" class="btn">Dashboard</a></section><section><h2>Answer review</h2>'+s.questions.map((q,i)=>'<details><summary>'+(s.answers[i]===q[5]?'✓ ':'○ ')+(i+1)+'. '+esc(q[0])+'</summary><p>Your answer · '+(ABC[s.answers[i]]||'Skipped')+'<br>Correct · '+ABC[q[5]]+' — '+esc(q[q[5]+1])+'</p>'+esc(q[6])+'</details>').join('')+'</section></div>';return}
+ app.innerHTML='<section class="hero"><div><span class="tag">Final standings</span><h1>'+score+'/'+s.count+' correct</h1><p>+'+score*10+' XP · Skipped questions count as misses.</p></div>'+trophy+'</section><div class="grid"><section><h2>'+modes[s.mode]+'</h2>'+roster(true)+'<a href="#board" class="btn">Leaderboard →</a> <a href="#home" class="btn">Dashboard</a></section><section><h2>Answer review</h2>'+s.questions.map((q,i)=>'<details><summary>'+(s.answers[i]===q[5]?'✓ ':'○ ')+(i+1)+'. '+(s.coverage?esc(s.coverage[i].topic)+' · ':'')+esc(q[0])+'</summary><p>Your answer · '+(ABC[s.answers[i]]||'Skipped')+'<br>Correct · '+ABC[q[5]]+' — '+esc(q[q[5]+1])+'</p>'+esc(q[6])+'</details>').join('')+'</section></div>';return}
  if(['duel','solo'].includes(s.mode)){app.innerHTML=head+'<section id="question"></section>';question();clock();return}
  app.innerHTML=head+'<div class="grid"><section id="question"></section><aside><h2>Team chat</h2><p>Only '+esc(s.team)+' can see this. Tap a tag to open that question.</p><div class="chat" id="messages" aria-live="polite"></div><div id="quick"></div><form id="chat" class="inline"><input aria-label="Tagged answer" id="message" maxlength="30" placeholder="@3 answer is B" required><button>Send</button></form><small>Use a tagged answer or quick phrase. Chat closes at the end.</small></aside></div>';
  $('chat').onsubmit=e=>{e.preventDefault();act('chat',{text:$('message').value});$('message').value=''};question();updateChat();clock()
@@ -92,7 +94,7 @@ function go(i){index=i;question()}
 function say(text){act('chat',{text:'@'+(index+1)+' '+text})}
 function question(){
  const q=state.questions[index],a=state.answers[index];
- $('question').innerHTML='<div class="quick">'+state.answers.map((v,i)=>'<button class="'+(index===i?'selected':'')+'" onclick="go('+i+')">'+(i+1)+(v===null?'':' ✓')+'</button>').join('')+'</div><h2>'+esc(q[0])+'</h2><small>Tap once to lock your answer.</small>'+q.slice(1).map((o,i)=>'<button class="answer '+(a===i?'chosen':'')+'" '+(a!==null?'disabled':'')+' onclick="lock('+i+')">'+ABC[i]+' · '+esc(o)+'</button>').join('')+
+ $('question').innerHTML='<div class="row"><strong>Question '+(index+1)+' of '+state.count+'</strong><small>'+state.answers.filter(x=>x!==null).length+' answered</small></div>'+(state.coverage?'<p>'+esc(state.coverage[index].term)+' · '+esc(state.coverage[index].topic)+'</p>':'')+'<div class="jump">'+state.answers.map((v,i)=>'<button class="'+(index===i?'selected':'')+'" onclick="go('+i+')">'+(i+1)+(v===null?'':' ✓')+'</button>').join('')+'</div><h2>'+esc(q[0])+'</h2><small>Tap once to lock your answer.</small>'+q.slice(1).map((o,i)=>'<button class="answer '+(a===i?'chosen':'')+'" '+(a!==null?'disabled':'')+' onclick="lock('+i+')">'+ABC[i]+' · '+esc(o)+'</button>').join('')+
  (a!==null?state.answers.includes(null)?'<button class="primary" onclick="go(state.answers.indexOf(null))">Next unanswered →</button>':'<p>All answers locked. Waiting for the other players…</p>':'');
  if(!$('quick'))return;
  $('quick').innerHTML='<strong>Suggest an answer for @'+(index+1)+'</strong><div class="quick">'+['A','B','C','D','Need help','Agree','Check again','Unsure'].map(x=>'<button onclick="say(this.textContent.length===1?\'answer is \'+this.textContent:this.textContent)">'+x+'</button>').join('')+'</div>'

@@ -21,14 +21,72 @@ function bindPicker(f,topic){
  const {term,topic:unit,level}=f.elements;
  const entry=()=>outline[grade.value]?.[subject.value];
  let request=0;
+ const mix=f.querySelector('[data-mix]'),choices=f.querySelector('[data-choices]');
+ const selected=()=>Array.from(choices.querySelectorAll('input:checked'),input=>JSON.parse(input.value));
+ if(mix){
+ f.paperSections=()=>mix.checked?selected():undefined;
+ const count=f.elements.count,source=f.elements.source,minutes=f.elements.minutes;
+ const panel=f.querySelector('[data-paper]');
+ let cacheKey='',capacity=null,delay;
+ function summary(){
+ if(!mix.checked)return;
+ const list=selected(),n=Number(count.value),num=list.length;
+ const key=JSON.stringify([grade.value,subject.value,level.value,list]);
+ if(key!==cacheKey){
+ cacheKey=key;capacity=null;clearTimeout(delay);
+ const id=++request;
+ if(num>=2)delay=setTimeout(async()=>{
+ try{
+ const data=await api('bank',{grade:grade.value,subject:subject.value,level:level.value,sections:list});
+ if(request===id&&mix.checked){capacity=data.practice;summary()}
+ }catch{if(request===id){cacheKey='';f.querySelector('[data-bank]').textContent='The question count will be checked when you start.'}}
+ },200)
+ }
+ const error=num<2?'Choose at least two topics.':capacity!==null&&n>capacity?'Only '+capacity+' different questions available. Add topics or lower your count.':'';
+ count.setCustomValidity(error);
+ const total=60*minutes.value+Number(f.elements.seconds.value);
+ const pace=n>0?(total/n).toFixed(1)+' seconds per question on average. ':'';
+ f.querySelector('[data-bank]').textContent=error||num+' selections · '+(capacity===null?'Checking availability…':capacity+' questions available')+' · '+pace+(num>n?'A random subset of topics will be used.':'Topics share the paper as evenly as possible.')
+ }
+ function showPaper(){
+ const active=mix.checked;cacheKey='';
+ panel.hidden=!active;
+ for(const input of [term,unit,source]){
+ input.closest('label').hidden=active;
+ input.disabled=active;
+ input.setCustomValidity('')
+ }
+ f.querySelector('[data-guide]').hidden=active;
+ count.setCustomValidity('');
+ if(active){
+ ++request;
+ choices.innerHTML=Object.entries(entry()?.terms||{}).map(([term,topics])=>
+ '<fieldset><legend>'+esc(term)+'</legend>'+topics.map(topic=>'<label class="pick"><input type="checkbox" checked value="'+esc(JSON.stringify({term,topic}))+'">'+esc(topic)+'</label>').join('')+'</fieldset>').join('');
+ summary()
+ }else guide()
+ }
+ f.refreshPaper=showPaper;
+ choices.onchange=minutes.oninput=f.elements.seconds.oninput=summary;
+ count.oninput=()=>mix.checked?summary():availability();
+ panel.querySelectorAll('[data-pick]').forEach(btn=>btn.onclick=()=>{
+ choices.querySelectorAll('input').forEach(box=>box.checked=btn.dataset.pick==='all');
+ summary()
+ });
+ mix.onchange=showPaper;
+ f.querySelector('[data-forty]').onclick=()=>{count.value=40;summary()};
+ f.paperSummary=summary
+ }
+
  async function availability(){
+ if(mix?.checked){f.paperSummary();return}
  const status=f.querySelector('[data-bank]');
  if(!status)return;
  const id=++request;
  const {source,count}=f.elements;
  source.setCustomValidity('');
+ count.setCustomValidity('');
  if(!unit.value){status.textContent='';return}
- if(source.value==='builtin'){status.textContent='Short revision drills with definitions, matching or calculations.';return}
+ if(source.value==='builtin'){if(count.value>8)count.setCustomValidity('Quick drills support up to eight questions.');status.textContent='Short revision drills with definitions, matching or calculations.';return}
  status.textContent='Checking the question bank…';
  try{
  const data=await api('bank',{grade:grade.value,subject:subject.value,term:term.value,topic:unit.value,level:level.value});
@@ -36,10 +94,14 @@ function bindPicker(f,topic){
  const deficit=Math.max(0,Number(count.value)-data.count);
  const message='Choose exam practice or a shorter round.';
  const approved=source.value==='practice'?0:Math.min(data.count,Number(count.value));
+ if(source.value!=='bank'&&deficit>data.practice){
+ const error='Choose up to '+(data.practice+(source.value==='mixed'?data.count:0))+' questions or mix more topics.';
+ count.setCustomValidity(error);status.textContent=error;return
+ }
  const summary=data.practice+' exam-style questions · '+data.count+' facilitator-approved. ';
  status.textContent=summary+(source.value==='bank'&&deficit?message:
  'This round uses '+approved+' approved and '+(Number(count.value)-approved)+' practice questions.');
- if(source.value==='bank'&&deficit)source.setCustomValidity(message)
+ if(source.value==='bank'&&deficit)count.setCustomValidity(message)
  }catch{if(request===id)status.textContent='Bank count unavailable. We’ll check when you start.'}
  }
  if(f.elements.source)f.elements.source.onchange=guide;
@@ -63,7 +125,7 @@ function bindPicker(f,topic){
  function terms(){
  f.querySelector('[data-period]').textContent=['WAEC','JAMB'].includes(grade.value)?'Revision block':'Term';
  term.innerHTML=Object.keys(entry()?.terms||{}).map(t=>'<option>'+esc(t)+'</option>').join('');
- topics()
+ topics();if(mix?.checked)f.refreshPaper()
  }
  subject.onchange=terms;term.onchange=topics;unit.onchange=level.onchange=guide;
  function subjects(){
@@ -130,13 +192,19 @@ function arena(mode,params){
  const subtitle=solo?'Answer at your own pace within the timer. Review every solution when you finish.':duel?'Send one opponent a private link. Start once you’re both in the lobby.':'Send teammates your team code and give opposing captains a separate code. Team accuracy determines the winner.';
  app.innerHTML='<div class="quick">'+Object.entries(modes).map(([k,t])=>'<a class="btn '+(mode===k?'selected':'')+'" href="#'+k+(setId?'&set='+encodeURIComponent(setId):'')+'">'+t+'</a>').join('')+'</div>'+
  '<div class="grid"><section><span class="tag">New round</span><h2>'+modes[mode]+'</h2><p>'+subtitle+'</p><form id="create">'+fields(!duel&&!solo)+
- (setId?'<p class="team">Study club · Selected question set</p>'+studentField(profile.me.grade):selector()+'<label>Question source<select name="source"><option value="practice">Exam-style practice only</option><option value="mixed">Exam practice + approved sets</option><option value="bank">Facilitator-approved only</option><option value="builtin">Quick drills · Recall and matching</option></select></label><small data-bank aria-live="polite"></small><label>Questions<select name="count"><option>3</option><option selected>5</option><option>8</option></select></label>')+
- '<label>Time<select name="duration"><option value="60">1 minute</option><option selected value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label><button class="primary">'+(solo?'Start practice':'Create room')+' →</button></form></section>'+
+ (setId?'<p class="team">Study club · Selected question set</p>'+studentField(profile.me.grade)+'<label>Number of questions<input name="count" type="number" min="1" step="1" placeholder="All questions"></label>':selector()+'<label>Question source<select name="source"><option value="practice">Exam-style practice only</option><option value="mixed">Exam practice + approved sets</option><option value="bank">Facilitator-approved only</option><option value="builtin">Quick drills · Recall and matching</option></select></label><label class="pick mix"><input type="checkbox" data-mix>Mix topics and terms</label><div data-paper hidden><p>Choose across terms or revision blocks. This paper uses exam-style practice questions.</p><div class="quick"><button type="button" data-forty>Set 40 questions</button><button type="button" data-pick="all">Select all</button><button type="button" data-pick="none">Clear all</button></div><div data-choices></div></div><label>Number of questions<input type="number" required min="1" step="1" value="5" name="count"></label><small data-bank aria-live="polite"></small>')+
+ '<fieldset><legend>Shared timer</legend><div class="timer"><label>Minutes<input name="minutes" type="number" min="0" max="180" step="1" required value="2"></label><label>Seconds<input name="seconds" type="number" min="0" max="59" step="1" required value="0"></label></div><small>Set any duration from 1 second to 180 minutes.</small></fieldset><button class="primary">'+(solo?'Start practice':'Create room')+' →</button></form></section>'+
  '<aside><span class="tag">Already invited?</span><h2>Join a room</h2><form id="enter"><label>Invite code<input required name="code" minlength="10" maxlength="10" placeholder="10 characters"></label><button class="primary">Find room →</button></form><div class="team"><strong>Fair play</strong><p>Everyone receives the same questions and answer order. Correct answers earn 10 XP.</p>Use a separate browser or device for each player.</div>'+recent()+'</aside></div>';
  const f=$('create');f.elements.name.value=profile.me.alias;
+ const {minutes,seconds}=f.elements;
+ function checkTimer(){
+ const t=Number(minutes.value)*60+Number(seconds.value);
+ seconds.setCustomValidity(t<1||t>10800?'Enter a time between 1 second and 180 minutes.':'')
+ }
+ minutes.addEventListener('input',checkTimer);seconds.addEventListener('input',checkTimer);
  if(!setId)bindPicker(f,params.get('topic'));
  if(f.team&&['school','class'].includes(mode))f.team.placeholder=mode==='school'?'School alias':'School and class alias';
- f.onsubmit=e=>form(e,'create',undefined,{mode,setId,subject:f.subject?.value||'Maths',count:Number(f.elements.count?.value)});
+ f.onsubmit=e=>form(e,'create',undefined,{mode,setId,subject:f.subject?.value||'Maths',duration:60*Number(minutes.value)+Number(seconds.value),count:f.elements.count.value?Number(f.elements.count.value):undefined,...(f.paperSections?.()?{sections:f.paperSections(),source:"practice"}:{})});
  $('enter').onsubmit=e=>{e.preventDefault();location.hash='invite='+encodeURIComponent(e.target.code.value.trim().toUpperCase())};
  if(location.hash==='#join')$('enter').elements.code.focus()
 }

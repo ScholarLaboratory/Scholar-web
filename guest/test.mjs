@@ -225,3 +225,45 @@ const reviewed=await invoke(mockExam,'state',paper.session);
 assert.equal(reviewed.questions[i][5],shortage.indexOf('A ₦20 price increase')-1);
 assert(reviewed.questions[i][6].includes('500')||reviewed.questions[i][6].includes('₦100'));
 console.log('Exam default, applied questions and shuffled answer review passed.');
+
+{
+const allSections=(g,s)=>Object.entries(outline[g][s].terms).flatMap(([term,topics])=>topics.map(topic=>({term,topic})));
+const mathsPaper={name:'Chidi',team:'West',mode:'team',grade:'JAMB',subject:'Mathematics',source:'practice',level:'Advanced',sections:allSections('JAMB','Mathematics'),count:40,duration:47*60+30};
+for(const invalid of [{duration:0},{duration:180*60+60},{duration:1.5},{count:0},{count:1.5},{sections:[{},{}]},{sections:mathsPaper.sections.slice(0,1)},{sections:Array(2).fill(mathsPaper.sections[0])}]){
+ await assert.rejects(invoke(mockExam,'create',{...mathsPaper,...invalid}))
+}
+await assert.rejects(invoke(one,'create',mathsPaper));
+const captain=await invoke(mockExam,'create',mathsPaper);
+const rival=await invoke(two,'join',{code:captain.captainCode,name:'Tola',team:'East'});
+await invoke(mockExam,'start',captain.session);
+now+=5100;
+const live=await invoke(mockExam,'state',captain.session);
+const other=await invoke(two,'state',rival.session);
+assert.equal(live.end-live.start,47*60000+30000);
+assert.equal(live.end,other.end);
+assert.deepEqual(live.questions,other.questions);
+assert.equal(new Set(live.questions.map(q=>q[0])).size,40);
+assert(live.questions.every(q=>q.length===5));
+const spread=mathsPaper.sections.map(part=>live.coverage.filter(item=>item.term===part.term&&item.topic===part.topic).length);
+assert(Math.min(...spread)>0&&Math.max(...spread)-Math.min(...spread)<=1);
+await invoke(mockExam,'chat',{...captain.session,text:'@40 answer is B'});
+await assert.rejects(invoke(two,'chat',{...rival.session,text:'@41 answer is A'}));
+await invoke(mockExam,'answer',{...captain.session,q:39,answer:1});
+now+=47*60000+30000;
+assert.equal((await invoke(mockExam,'state',captain.session)).stage,'results');
+const juniorPaper={...mathsPaper,mode:'solo',grade:'JSS2',subject:'Basic Science',sections:allSections('JSS2','Basic Science').slice(0,3),level:'Beginner'};
+await assert.rejects(invoke(one,'create',juniorPaper),/Only/);
+const schoolPaper=await invoke(one,'create',{...juniorPaper,count:12});
+assert.equal(schoolPaper.questions.length,12);
+assert.deepEqual(new Set(schoolPaper.coverage.map(p=>p.term)),new Set(['Term 1','Term 2']));
+console.log('40-question shared JAMB paper, custom timer, @40 and multi-term JSS practice passed.');
+}
+const flexible={...focus,mode:'solo',source:'practice',sections:Object.entries(outline.JSS2.Mathematics.terms).flatMap(([term,list])=>list.map(topic=>({term,topic}))),count:73,duration:93};
+const large=await invoke(one,'create',flexible);
+assert.equal(large.questions.length,73);
+assert.equal(large.end-large.start,93000);
+const short=await invoke(one,'create',{...flexible,count:1,duration:30});
+assert.equal(short.questions.length,1);
+assert.equal(short.end-short.start,30000);
+assert.equal((await invoke(one,'bank',flexible)).practice,193);
+console.log('Custom counts, seconds and availability passed');

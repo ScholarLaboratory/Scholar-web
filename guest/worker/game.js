@@ -50,7 +50,7 @@ function view(s,key,now){
  requireThat(me,'This player session is unavailable.');
  const own=s.teams.find(t=>t.players.includes(me)),stage=phase(s,now),done=stage==='results',host=s.host===key;
  const qs=s.cards||s.ids.map(i=>banks[s.subject][i]);
- return {practiceCount:s.practiceCount,bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
+ return {coverage:s.coverage,practiceCount:s.practiceCount,bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
  ...(stage==='lobby'?{teamCode:own.code,...(host?{captainCode:s.captain}:{})}:{}),
  questions:done?qs:stage==='live'?qs.map(q=>q.slice(0,5)):[],
  answers:me.answers,chat:stage==='live'?own.chat:[],
@@ -114,26 +114,76 @@ async function bankDraw(db,d,count){
  const rows=await prepared.bind(...args,count).all();
  return rows.results.map(row=>JSON.parse(row.card))
 }
+// Build one shuffled snapshot per room. Each selected topic gets a turn
+// before another contributes a second question. Skip repeated prompts even
+// when a revision block revisits material from an earlier year.
+async function buildPaper(d,preview=false){
+ requireThat(!d.setId&&d.source==='practice'&&available(d.subject,d.grade)&&(preview||allowed(d.student,d.grade)),'Use exam practice for a compatible class.');
+ requireThat(Number.isSafeInteger(d.count)&&d.count>0,'Enter a positive whole question count.');
+ requireThat(Array.isArray(d.sections)&&d.sections.length>=2,'Choose at least two topics.');
+ const keys=new Set(),seen=new Set(),paper=[],pools=[];
+ for(const part of d.sections){
+ const section={term:part?.term,topic:part?.topic};
+ const choice={...d,...section};
+ const key=JSON.stringify(section);
+ requireThat(typeof section.term==='string'&&typeof section.topic==='string'&&validChoice(choice)&&!keys.has(key),'Check your selected topics and terms.');
+ keys.add(key);
+ pools.push({section,choice})
+ }
+ await Promise.all(pools.map(async pool=>{
+ pool.items=(await drawPractice(pool.choice,practicePack(pool.choice)[0],[])).reverse()
+ }));
+ if(preview)return new Set(pools.flatMap(p=>p.items.map(q=>q[0].trim().toLowerCase()))).size;
+ while(paper.length<d.count){
+ const before=paper.length;
+ for(const pool of shuffled([...pools])){
+ while(pool.items.length){
+ const card=pool.items.pop(),key=card[0].trim().toLowerCase();
+ if(seen.has(key))continue;
+ seen.add(key);
+ paper.push({card,section:pool.section});
+ break
+ }
+ if(paper.length===d.count)break
+ }
+ requireThat(paper.length>before,'Only '+paper.length+' different questions available. Add topics or lower the count.')
+ }
+ shuffled(paper);
+ const terms=[...new Set(paper.map(p=>p.section.term))];
+ d.term=terms.length===1?terms[0]:terms.length+(['WAEC','JAMB'].includes(d.grade)?' revision blocks':' terms');
+ d.topic='Mixed paper · '+Math.min(paper.length,pools.length)+' selections';
+ return paper
+}
 export async function game(db,d){
  const sql=(q,...args)=>db.prepare(q).bind(...args);
  const now=Date.now(),key=crypto.randomUUID();
  if(d.action==='create'){
- requireThat((d.setId||available(d.subject,d.grade)||(!d.grade&&Object.hasOwn(banks,d.subject)))&&[60,120,180,300].includes(d.duration),'Choose a subject and timer.');
+ requireThat((d.setId||available(d.subject,d.grade)||(!d.grade&&Object.hasOwn(banks,d.subject)))&&Number.isInteger(d.duration)&&d.duration>=1&&d.duration<=10800,'Choose a subject and a time between 1 second and 180 minutes.');
+ requireThat(d.count==null||(Number.isSafeInteger(d.count)&&d.count>0),'Enter a positive whole question count.');
  const id=crypto.randomUUID();
  const mode=['duel','solo','school','class','team'].includes(d.mode)?d.mode:'team';
- let cards=null,bankCount=0;
+ let cards=null,bankCount=0,coverage;
+ if(d.sections!==undefined){
+ const paper=await buildPaper(d);
+ cards=paper.map(p=>p.card);
+ coverage=paper.map(p=>p.section)
+ }
  const source=d.source??(!d.setId&&d.topic?'practice':'builtin');
  requireThat(['builtin','mixed','bank','practice'].includes(source),'Choose a question source.');
- if(source!=='builtin')requireThat(!d.setId&&validChoice(d),'Choose a valid topic for the question bank.');
+ if(!coverage&&source!=='builtin')requireThat(!d.setId&&validChoice(d),'Choose a valid topic for the question bank.');
  if(d.setId){
  const set=await sql("SELECT * FROM posts WHERE id=? AND status='approved' AND cards<>'[]'",d.setId).first();
  requireThat(set,'This set is unavailable.');
- cards=shuffled(JSON.parse(set.cards));d.subject=set.subject;d.grade=set.grade;d.term=set.term;d.topic=set.topic;d.level=set.difficulty
+ cards=shuffled(JSON.parse(set.cards));
+ requireThat(d.count==null||d.count<=cards.length,'This set has '+cards.length+' questions.');
+ cards=cards.slice(0,d.count??cards.length);d.subject=set.subject;d.grade=set.grade;d.term=set.term;d.topic=set.topic;d.level=set.difficulty
  }
  if(d.grade){
  requireThat(allowed(d.student,d.grade),'Choose a compatible class in Profile before playing this level.');
  if(!cards){
- const count=[3,5,8].includes(d.count)?d.count:5;
+ const count=d.count??5;
+
+ requireThat(count<=8||source!=='builtin','Quick drills support up to 8 questions.');
  if(d.term!==undefined||d.topic!==undefined||d.level!==undefined){
  requireThat(validChoice(d),'Select a topic for this class and term.');
  cards=['builtin','practice'].includes(source)?[]:await bankDraw(db,d,count);
@@ -148,11 +198,13 @@ export async function game(db,d){
  cards=shuffled(cards.concat(extra.slice(0,count-bankCount)))
  }
  }else cards=deck(d.subject,d.grade,count)
+ requireThat(cards.length===count,'Only '+cards.length+' questions available. Mix topics or lower the count.');
  }
  }
- const s={practiceCount:!d.setId&&cards&&['mixed','practice'].includes(source)?cards.length-bankCount:0,bankCount,...(cards?{term:d.term,topic:d.topic,level:d.level}:{}),grade:d.grade,mode,cards,subject:d.subject,duration:d.duration,host:key,captain:code(),teams:[],ids:cards?cards.map((_,i)=>i):shuffled([0,1,2,3,4,5,6,7]).slice(0,[3,5,8].includes(d.count)?d.count:5)};
+ const s={coverage,practiceCount:!d.setId&&cards&&['mixed','practice'].includes(source)?cards.length-bankCount:0,bankCount,...(cards?{term:d.term,topic:d.topic,level:d.level}:{}),grade:d.grade,mode,cards,subject:d.subject,duration:d.duration,host:key,captain:code(),teams:[],ids:cards?cards.map((_,i)=>i):shuffled([0,1,2,3,4,5,6,7]).slice(0,[3,5,8].includes(d.count)?d.count:5)};
  enter(s,team(s,d),d,key);
- if(mode==='solo'){s.start=now;s.end=now+s.duration*1000}
+ requireThat(new TextEncoder().encode(JSON.stringify(s)).length+s.ids.length*400<1800000,'This paper is too large for a room. Reduce the question count.');
+ if(mode==='solo'){s.start=Date.now();s.end=s.start+s.duration*1000}
  await db.batch([sql('DELETE FROM rooms WHERE expires<=?',now),sql('INSERT INTO rooms VALUES(?,0,?,?)',id,JSON.stringify(s),now+86400000),...[s.captain,s.teams[0].code].map(c=>sql('INSERT INTO invites VALUES(?,?)',c,id))]);
  return {session:{id,key},...view(s,key,now)}
  }
@@ -169,7 +221,7 @@ export async function game(db,d){
  const existing=s.teams.find(t=>t.code===c);
  requireThat(stage==='lobby'&&(captain||existing),'This invitation is closed.');
  requireThat(s.mode!=='duel'||(captain&&s.teams.length===1),'Both duel places are taken.');
- if(d.action==='inspect')return {practiceCount:s.practiceCount,bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||'team',captain,team:existing?.name,subject:s.subject};
+ if(d.action==='inspect')return {count:s.ids.length,duration:s.duration,practiceCount:s.practiceCount,bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||'team',captain,team:existing?.name,subject:s.subject};
  requireThat(!s.grade||allowed(d.student,s.grade),'This match is for '+s.grade+'. Choose a room that matches your class.');
  const t=captain?team(s,d):existing;
  if(captain)add=t.code;
@@ -195,7 +247,7 @@ export async function game(db,d){
  me.answers[d.q]=d.answer
  }else if(d.action==='chat'){
  requireThat(!['duel','solo'].includes(s.mode),'Chat is for teams only.');
- const m=String(d.text).trim().match(/^@([1-9]|1[0-9]|20) +(answer is [a-d]|[a-d]|agree|check again|need help|why|unsure|good job|let me try)[.!?]?$/i);
+ const m=String(d.text).trim().match(/^@([1-9][0-9]*) +(answer is [a-d]|[a-d]|agree|check again|need help|why|unsure|good job|let me try)[.!?]?$/i);
  requireThat(m&&Number(m[1])<=s.ids.length,'Use the question number and a quick message, e.g. @3 answer is B.');
  requireThat(!me.last||time-me.last>=900,'Give teammates a second.');
  me.last=time;

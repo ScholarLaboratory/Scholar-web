@@ -20,6 +20,7 @@ async function scholar(db,d,me,env){
  const rows=async(q,...args)=>(await sql(q,...args).all()).results;
  switch(d.action){
  case 'bank':{
+ if(d.sections!==undefined)return {practice:await buildPaper({...d,count:1,source:'practice'},true)};
  requireThat(validChoice(d),'Choose a valid topic and difficulty.');
  return {count:await bankDraw(db,d,0),practice:practicePack(d)[0]}
  }

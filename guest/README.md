@@ -25,3 +25,7 @@ The build compiles original exercises and answer keys into server-only compresse
 ## Exam-style rounds
 
 Exam-style practice is the default for new topic rounds. The quick drills option retains recall practice. Each line of situations.txt holds a subject, topic, ordered answer labels, instruction and four situations. The build checks these labels against the corresponding curriculum unit. Keep the four scenarios in the same order as their labels. applied.mjs creates the single-situation and comparative questions, maths.mjs checks numerical word problems, and exam-items.txt adds extended items to exam tracks and higher difficulty rounds. All are original exercises, with shared material across levels. They have not been endorsed by an exam board.
+
+## Custom competitions
+
+Hosts can enter the exact number of questions and a shared timer (1 second through 180 minutes). Mixed papers use the exam practice bank at one subject, class and difficulty. The picker accepts multiple term/topic selections. The server shuffles and draws evenly, redistributes unused capacity, skips repeated prompts and refuses undersized papers. If fewer questions than selections are requested it samples a subset. The finished room stores the chosen cards and each question’s term and topic. Quick drills allow up to eight questions. Approved sets can be sampled or used whole.
