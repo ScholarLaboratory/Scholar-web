@@ -16,4 +16,8 @@ Configure OPENAI_API_KEY as a secret on the Worker serving /api and redeploy. Th
 
 ## Approved question bank
 
-Approval makes tagged Studio questions eligible for matching class, subject, term, topic and difficulty draws. AI, typed and CSV questions share the same moderation rules. Unpublish from Review → Published to withdraw a set from future draws. Existing rooms retain their fixed question and answer order. Automatic fill draws approved questions first and fills gaps from local generators without AI calls. Bank-only rounds require enough distinct prompts. The count endpoint returns no answers.
+Approval makes tagged Studio questions eligible for matching class, subject, term, topic and difficulty draws. AI, typed and CSV questions share the same moderation rules. Unpublish from Review → Published to withdraw a set from future draws. Existing rooms retain their fixed question and answer order. Automatic fill draws approved questions first and fills gaps from the precompiled Scholar practice bank without AI calls. Bank-only rounds require enough distinct prompts. The count endpoint returns no answers.
+
+## Offline practice bank
+
+The build compiles original exercises and answer keys into server-only compressed packs from the curriculum pairs, calculation rules and applications.txt. No provider or API key is needed. The default round draws facilitator-approved items first and fills from Scholar practice. Practice-only rounds draw exclusively from those packs. Run node export.mjs /tmp/Scholar-review.csv to make a private review file with answer keys. Never serve this file publicly. Shared SS material also appears in WAEC and JAMB revision. The number of placements counts those repeats and variations on common facts. These are suggested practice materials pending subject-teacher review.

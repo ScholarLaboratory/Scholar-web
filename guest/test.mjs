@@ -161,21 +161,51 @@ const submitSet=async (items,level=focus.level)=>{
 const question=n=>['Bank prompt '+n,'A','B','C','D',1,'Private solution'];
 const approve=id=>sql.prepare("UPDATE posts SET status='approved' WHERE id=?").run(id);
 const firstSet=await submitSet([question(1),question(2)]);
-assert.deepEqual(await invoke(one,'bank',focus),{count:0});
+assert.deepEqual(await invoke(one,'bank',focus),{practice:32,count:0});
 approve(firstSet);
 approve(await submitSet([question(4)],'Expert'));
-assert.deepEqual(await invoke(one,'bank',focus),{count:2});
+assert.deepEqual(await invoke(one,'bank',focus),{practice:32,count:2});
 await assert.rejects(invoke(one,'create',bankFocus),/Only 2/);
 const mixed=await invoke(one,'create',{...bankFocus,source:'mixed'});
 assert.equal(mixed.questions.length,3);
 assert.equal(mixed.bankCount,2);
 const secondSet=await submitSet([question(2),question(3)]);
 approve(secondSet);
-assert.deepEqual(await invoke(one,'bank',focus),{count:3});
+assert.deepEqual(await invoke(one,'bank',focus),{practice:32,count:3});
 const reused=await invoke(one,'create',bankFocus);
 assert.equal(new Set(reused.questions.map(q=>q[0])).size,3);
 assert(reused.questions.every(q=>q.length===5&&q[0].startsWith('Bank prompt')));
 sql.prepare("UPDATE posts SET status='rejected' WHERE id=?").run(secondSet);
-assert.deepEqual(await invoke(one,'bank',focus),{count:2});
+assert.deepEqual(await invoke(one,'bank',focus),{practice:32,count:2});
 assert.deepEqual((await invoke(one,'state',reused.session)).questions,reused.questions);
 console.log('Bank approval, filtering, deduplication, fill, revocation and room snapshots passed.');
+
+assert.equal(mixed.practiceCount,1);
+assert(!html.includes('A leaf cell has lost'));
+for(const [grade,subject,term,topic] of [
+ ['JSS2','Mathematics','Term 2','Linear equations'],
+ ['JSS1','English Language','Term 1','Parts of speech'],
+ ['SS1','Biology','Term 1','Cell structure'],
+ ['WAEC','Financial Accounting','Revision 1','Balance sheet concepts'],
+ ['JAMB','Economics','Revision 1','Basic concepts']
+]){
+ const player=crypto.randomUUID();
+ await invoke(player,'grade',{grade});
+ for(const level of ['Beginner','Intermediate','Advanced','Expert']){
+ const params={...bankFocus,source:'practice',grade,subject,term,topic,level,count:8};
+ const availability=await invoke(player,'bank',params);
+ assert(availability.practice>=8);
+ const round=await invoke(player,'create',params);
+ assert.equal(round.practiceCount,8);
+ assert.equal(new Set(round.questions.map(q=>q[0])).size,8);
+ assert(round.questions.every(q=>q.length===5));
+ const stored=JSON.parse(sql.prepare('SELECT * FROM rooms WHERE id=?').get(round.session.id).state);
+ for(const [i,q] of stored.cards.entries()){
+ assert(q[6]&&q[5]>=0&&q[5]<4);
+ assert.deepEqual(round.questions[i],q.slice(0,5));
+ await invoke(player,'answer',{...round.session,q:i,answer:q[5]})
+ }
+ assert.equal((await invoke(player,'profile')).stats.hits%8,0)
+ }
+}
+console.log('Packed practice rounds, live answer privacy and scoring passed.');

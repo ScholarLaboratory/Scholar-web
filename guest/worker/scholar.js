@@ -21,7 +21,7 @@ async function scholar(db,d,me,env){
  switch(d.action){
  case 'bank':{
  requireThat(validChoice(d),'Choose a valid topic and difficulty.');
- return {count:await bankDraw(db,d,0)}
+ return {count:await bankDraw(db,d,0),practice:practicePack(d)[0]}
  }
  case 'draft':{
  requireThat(validChoice(d),'Choose a valid class, term, topic and difficulty.');

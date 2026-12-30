@@ -9,7 +9,7 @@ const maths={
  SS2:['Arithmetic sequences|Geometric sequences','Gradient|Circle theorems','Probability|Mean'],
  SS3:['Determinants|Sphere area','Differentiation|Integration','Arithmetic sequences|Gradient|Sector area']
 };
-function calculate(topic,x,tier){
+export function calculate(topic,x,tier){
  const a=tier+2,b=x%5+2,n=x+2+tier*9;
  const task={
  'Whole numbers':()=>[n*10+b,'Write '+n+' tens and '+b+' units as a number.','Multiply tens by 10 and add the units.'],
@@ -140,7 +140,7 @@ Political authority|Legitimacy:acceptance of a government's right to rule|Sovere
 Systems of government|Federal:constitutional division of power between central and regional governments|Unitary:ultimate authority rests with central government|Confederal:union of sovereign member states with a weak centre|Monarchy:head of state is a king or queen
 Separation of powers|Legislature:makes laws|Executive:implements laws|Judiciary:interprets laws|Checks and balances:branches limit one another
 Elections|Franchise:right to vote|Ballot:method used to record a vote|Constituency:area represented by an elected member|By-election:poll to fill a vacancy between general elections
-Nigerian constitutions|Clifford:1922 constitution|Richards:1946 constitution|Macpherson:1951 constitution|Lyttleton:1954 constitution
+Nigerian constitutions|Clifford:1922 constitution|Richards:1946 constitution|Macpherson:1951 constitution|Lyttelton:1954 constitution
 Political parties|Manifesto:party policy promises|Primary:party vote to choose a candidate|Coalition:parties working together to form a government|Opposition:parties challenging the ruling party in parliament
 Conflict resolution|Mediation:neutral third party helps parties reach agreement|Arbitration:third party decides a dispute|Negotiation:parties bargain directly|Ceasefire:agreement to suspend fighting
 International organisations|ECOWAS:regional cooperation in West Africa|AU:continental union of African countries|OPEC:coordinates petroleum policies of exporting members|UN:global body founded in 1945 for peace and security
@@ -301,7 +301,7 @@ Colonial administration|1861 annexation of Lagos|1900 creation of Northern Niger
 2
 Civic Education
 0
-Citizenship routes|Birth citizenship through parentage at delivery|Registration route for eligible foreign spouses under Nigerian law|Naturalisation citizenship after qualifying residence|Renunciation giving up citizenship
+Citizenship routes|Birth citizenship through parentage at delivery|Registration route for eligible foreign women married to Nigerian citizens under section 26|Naturalisation citizenship after qualifying residence|Renunciation giving up citizenship
 National symbols|Green agriculture on Nigerian flag|White peace on Nigerian flag|Eagle strength on coat of arms|Horses dignity on coat of arms
 Integrity|Honesty speaking truth|Contentment satisfaction with what one has|Courage facing fear|Fairness impartial treatment
 Rule of law|Equality same law for all|Appeal request for higher court review|Hearing opportunity to present a case|Bail temporary release pending trial
@@ -469,7 +469,7 @@ Environment|ọ̀run sky|afẹ́fẹ́ wind|iná fire|òkúta stone
 Abstract ideas|ìfẹ́ love|àlàáfíà peace|òtítọ́ truth|ọgbọ́n wisdom
 Grammar|Ọ̀rọ̀-orúkọ noun|Ọ̀rọ̀-ìṣe verb|Arọ́pò-orúkọ pronoun|Àpèjúwe description
 Oral literature|Òwe proverb|Àlọ́ folktale|Oríkì praise poetry|Àdììtú riddle or mystery
-Tone distinctions|Ọkọ husband|Ọkọ̀ vehicle|Ọ̀kọ̀ spear|Ọkọ́ hoe
+Tone distinctions|Ọkọ husband|Ọkọ̀ vehicle|Owó money|Ọwọ́ hand
 Igbo
 Family|nne mother|nna father|nwa child|enyi friend
 Numbers|otu one|abụọ two|atọ three|anọ four

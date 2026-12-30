@@ -34,8 +34,11 @@ function bindPicker(f,topic){
  const data=await api('bank',{grade:grade.value,subject:subject.value,term:term.value,topic:unit.value,level:level.value});
  if(request!==id)return;
  const deficit=Math.max(0,Number(count.value)-data.count);
- const message='Choose automatic fill or a shorter round.';
- status.textContent=data.count+' approved for this topic and difficulty. '+(deficit?(source.value==='bank'?message:deficit+' built-in questions will complete the round.'):'Every question will come from the bank.');
+ const message='Choose Scholar practice or a shorter round.';
+ const approved=source.value==='practice'?0:Math.min(data.count,Number(count.value));
+ const summary=data.practice+' Scholar practice questions · '+data.count+' facilitator-approved. ';
+ status.textContent=summary+(source.value==='bank'&&deficit?message:
+ 'This round uses '+approved+' approved and '+(Number(count.value)-approved)+' practice questions.');
  if(source.value==='bank'&&deficit)source.setCustomValidity(message)
  }catch{if(request===id)status.textContent='Bank count unavailable. We’ll check when you start.'}
  }
@@ -45,7 +48,7 @@ function bindPicker(f,topic){
  const info=entry(),box=f.querySelector('[data-guide]');
  if(!info){box.textContent='Choose your class to see topics.';return}
  const numeric=subject.value==='Mathematics';
- const goals=numeric?['Practise a calculation','Solve with larger values','Calculate and adjust the answer','Apply a second formula']:['Recall key ideas','Interpret definitions','Match two ideas in order','Check for incorrect pairings'];
+ const goals=numeric?['Practise a calculation','Solve with larger values','Calculate and adjust the answer','Apply a second formula']:['Recall key ideas','Correct a mismatched clue','Match two ideas in order','Match three clues in order'];
  const source=info.exam?'Exam revision · Original practice':info.url?'Suggested term · <a target="_blank" rel="noopener" href="'+info.url+'">Compare Lagos scheme ↗</a>':'Suggested term · Check your school’s scheme of work';
  const year=grade.value.replace('JSS','jss_').replace(/^SS/,'sss_');
  const doc=(numeric||subject.value==='Biology')&&/_[12]$/.test(year)?' · <a target="_blank" rel="noopener" href="https://lmis.nerdcportals.com.ng/viewer/'+year+'/'+(numeric?2:6)+'">NERDC curriculum ↗</a>':'';
@@ -125,7 +128,7 @@ function arena(mode,params){
  const subtitle=solo?'Answer at your own pace within the timer. Review every solution when you finish.':duel?'Send one opponent a private link. Start once you’re both in the lobby.':'Send teammates your team code and give opposing captains a separate code. Team accuracy determines the winner.';
  app.innerHTML='<div class="quick">'+Object.entries(modes).map(([k,t])=>'<a class="btn '+(mode===k?'selected':'')+'" href="#'+k+(setId?'&set='+encodeURIComponent(setId):'')+'">'+t+'</a>').join('')+'</div>'+
  '<div class="grid"><section><span class="tag">New round</span><h2>'+modes[mode]+'</h2><p>'+subtitle+'</p><form id="create">'+fields(!duel&&!solo)+
- (setId?'<p class="team">Study club · Selected question set</p>'+studentField(profile.me.grade):selector()+'<label>Question source<select name="source"><option value="mixed">Approved bank + automatic fill</option><option value="bank">Approved bank only</option><option value="builtin">Built-in questions only</option></select></label><small data-bank aria-live="polite"></small><label>Questions<select name="count"><option>3</option><option selected>5</option><option>8</option></select></label>')+
+ (setId?'<p class="team">Study club · Selected question set</p>'+studentField(profile.me.grade):selector()+'<label>Question source<select name="source"><option value="mixed">Approved + Scholar practice</option><option value="practice">Scholar practice bank only</option><option value="bank">Facilitator-approved only</option><option value="builtin">Built-in questions only</option></select></label><small data-bank aria-live="polite"></small><label>Questions<select name="count"><option>3</option><option selected>5</option><option>8</option></select></label>')+
  '<label>Time<select name="duration"><option value="60">1 minute</option><option selected value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label><button class="primary">'+(solo?'Start practice':'Create room')+' →</button></form></section>'+
  '<aside><span class="tag">Already invited?</span><h2>Join a room</h2><form id="enter"><label>Invite code<input required name="code" minlength="10" maxlength="10" placeholder="10 characters"></label><button class="primary">Find room →</button></form><div class="team"><strong>Fair play</strong><p>Everyone receives the same questions and answer order. Correct answers earn 10 XP.</p>Use a separate browser or device for each player.</div>'+recent()+'</aside></div>';
  const f=$('create');f.elements.name.value=profile.me.alias;
