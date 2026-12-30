@@ -163,8 +163,16 @@ async function drawPractice(d,count,existing){
  reasoning.push(item)
  }
  selection=[...written,...sums.slice(0,2),...reasoning,...direct,...sums.slice(2),...follow]
+ // Mixed papers draw one card at a time. Keep volume families apart
+ // and give different formats a chance in short rounds.
+ if(d.sections){
+ const early=shuffled([...written.slice(0,1),...sums.slice(0,1),...direct.slice(0,1),...follow.slice(0,1),...reasoning.slice(0,1)]);
+ const priority=new Set(early);
+ selection=[...early,...selection.filter(card=>!priority.has(card))]
  }
- return shuffled(selection.slice(0,count)).map(q=>{
+ }
+ const chosen=selection.slice(0,count);
+ return (d.sections?chosen:shuffled(chosen)).map(q=>{
  const choices=shuffled(q.slice(1,5));
  return [q[0],...choices,choices.indexOf(q[1]),q[5]]
  })
@@ -207,24 +215,43 @@ async function buildPaper(d,preview=false){
  pool.items=(await drawPractice(pool.choice,practicePack(pool.choice)[0],[])).reverse()
  }));
  if(preview)return new Set(pools.flatMap(p=>p.items.map(q=>q[0].trim().toLowerCase()))).size;
+ // A repeated topic in a second term gets another pool, not another
+ // turn. Rotate the pools within a topic to balance revision blocks.
+ const groups=new Map();
+ for(const pool of shuffled(pools)){
+ const topic=pool.section.topic;
+ if(!groups.has(topic))groups.set(topic,[]);
+ groups.get(topic).push(pool)
+ }
  while(paper.length<d.count){
  const before=paper.length;
- for(const pool of shuffled([...pools])){
+ const cycle=shuffled([...groups.keys()]);
+ if(cycle.length>1 && cycle[0]===paper.at(-1)?.section.topic)cycle.push(cycle.shift());
+ for(const topic of cycle){
+ const queue=groups.get(topic);
+ while(queue.length){
+ const pool=queue.shift();
+ let card;
  while(pool.items.length){
- const card=pool.items.pop(),key=card[0].trim().toLowerCase();
+ const candidate=pool.items.pop(),key=candidate[0].trim().toLowerCase();
  if(seen.has(key))continue;
  seen.add(key);
- paper.push({card,section:pool.section});
+ card=candidate;
  break
  }
+ if(!card)continue;
+ paper.push({card,section:pool.section});
+ if(pool.items.length)queue.push(pool);
+ break
+ }
+ if(!queue.length)groups.delete(topic);
  if(paper.length===d.count)break
  }
  requireThat(paper.length>before,'Only '+paper.length+' different questions available. Add topics or lower the count.')
  }
- shuffled(paper);
  const terms=[...new Set(paper.map(p=>p.section.term))];
  d.term=terms.length===1?terms[0]:terms.length+(['WAEC','JAMB'].includes(d.grade)?' revision blocks':' terms');
- d.topic='Mixed paper · '+Math.min(paper.length,pools.length)+' selections';
+ d.topic='Mixed paper · '+new Set(paper.map(p=>p.section.topic)).size+' topics';
  return paper
 }
 export async function game(db,d){

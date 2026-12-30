@@ -247,7 +247,7 @@ assert.equal(live.end,other.end);
 assert.deepEqual(live.questions,other.questions);
 assert.equal(new Set(live.questions.map(q=>q[0])).size,40);
 assert(live.questions.every(q=>q.length===5));
-const spread=mathsPaper.sections.map(part=>live.coverage.filter(item=>item.term===part.term&&item.topic===part.topic).length);
+const spread=[...new Set(mathsPaper.sections.map(p=>p.topic))].map(topic=>live.coverage.filter(item=>item.topic===topic).length);
 assert(Math.min(...spread)>0&&Math.max(...spread)-Math.min(...spread)<=1);
 await invoke(mockExam,'chat',{...captain.session,text:'@40 answer is B'});
 await assert.rejects(invoke(two,'chat',{...rival.session,text:'@41 answer is A'}));
@@ -353,4 +353,28 @@ console.log('Custom counts, seconds and availability passed');
  assert.deepEqual((await invoke(students[1],'leaders',{jamb:true})).board.map(p=>p.marks),[13332,12500,10000]);
  assert.equal((await invoke(students[1],'profile')).history[0].jamb_marks,13332);
  console.log('JAMB weighted ranking, skipped questions, ties, rounding and best attempt passed.');
+}
+
+{
+ let runs=0;
+ for(const [grade,subjects] of Object.entries(outline)){
+ const player=crypto.randomUUID();
+ await invoke(player,'grade',{grade});
+ for(const [subject,info] of Object.entries(subjects)){
+ const sections=Object.entries(info.terms).flatMap(([term,list])=>list.map(topic=>({term,topic})));
+ const width=new Set(sections.map(p=>p.topic)).size;
+ assert(width>=2);
+ for(const level of ['Beginner','Intermediate','Advanced','Expert']){
+ const count=width*2;
+ const round=await invoke(player,'create',{grade,subject,sections,level,count,name:'Tester',duration:600,source:'practice',mode:'solo'});
+ const label=[grade,subject,level].join(' ');
+ assert.equal(new Set(round.questions.map(q=>q[0])).size,count,label);
+ const topics=round.coverage.map(p=>p.topic);
+ for(const start of [0,width])assert.equal(new Set(topics.slice(start,start+width)).size,width,label);
+ assert.notEqual(topics[width-1],topics[width],label);
+ runs++
+ }
+ }
+ }
+ console.log(runs,'full subject rounds passed two distinct topic cycles');
 }

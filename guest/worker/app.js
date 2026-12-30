@@ -14,7 +14,7 @@ function focusLabel(item){
  return item.topic?' · '+[item.term,item.topic,item.level||item.difficulty].map(esc).join(' · '):''
 }
 function selector(play=false){
- const range=play?'<label>Topic range<select data-mix><option value="single">One topic</option><option value="all">Full subject · All topics and terms</option><option value="custom">Choose multiple topics</option></select></label>':'';
+ const range=play?'<label>Topic range<select data-mix><option value="all">Full subject · All topics and terms</option><option value="single">One topic</option><option value="custom">Choose multiple topics</option></select></label>':'';
  return studentField(profile?.me.grade)+'<label>Question standard<select name="grade" required></select></label><label>Subject group<select name="group"></select></label><label>Subject<select name="subject" required></select></label>'+range+'<label><span data-period>Term</span><select required name="term"></select></label><label>Topic<select required name="topic"></select></label><label>Difficulty<select name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Expert</option></select></label><div class="team" data-guide aria-live="polite"></div><small>Original revision questions. WAEC and JAMB tracks are practice, not official past papers.</small>'
 }
 function bindPicker(f,topic){
@@ -32,23 +32,23 @@ function bindPicker(f,topic){
  let cacheKey='',capacity=null,delay;
  function summary(){
  if(!mixing())return;
- const list=selected(),n=Number(count.value),num=list.length;
+ const list=selected(),n=Number(count.value),num=new Set(list.map(part=>part.topic)).size;
  const key=JSON.stringify([grade.value,subject.value,level.value,list]);
  if(key!==cacheKey){
  cacheKey=key;capacity=null;clearTimeout(delay);
  const id=++request;
- if(num>=2)delay=setTimeout(async()=>{
+ if(list.length>=2)delay=setTimeout(async()=>{
  try{
  const data=await api('bank',{grade:grade.value,subject:subject.value,level:level.value,sections:list});
  if(request===id&&mixing()){capacity=data.practice;summary()}
  }catch{if(request===id){cacheKey='';f.querySelector('[data-bank]').textContent='The question count will be checked when you start.'}}
  },200)
  }
- const error=num<2?'Choose at least two topics.':capacity!==null&&n>capacity?'Only '+capacity+' different questions available. Add topics or lower your count.':'';
+ const error=list.length<2?'Choose at least two topics.':capacity!==null&&n>capacity?'Only '+capacity+' different questions available. Add topics or lower your count.':'';
  count.setCustomValidity(error);
  const total=60*minutes.value+Number(f.elements.seconds.value);
  const pace=n>0?(total/n).toFixed(1)+' seconds per question on average. ':'';
- f.querySelector('[data-bank]').textContent=error||num+' selections · '+(capacity===null?'Checking availability…':capacity+' questions available')+' · '+pace+(num>n?'A random subset of topics will be used.':'Topics share the paper as evenly as possible.')
+ f.querySelector('[data-bank]').textContent=error||num+' topics · '+(capacity===null?'Checking availability…':capacity+' questions available')+' · '+pace+(num>n?'A random subset of topics will be used.':'Every topic gets a turn before another cycle starts.')
  }
  function showPaper(){
  const active=mixing();cacheKey='';
@@ -62,15 +62,14 @@ function bindPicker(f,topic){
  count.setCustomValidity('');
  if(active){
  ++request;
- const wide=mix.value==='all',seen=new Set();
+ const wide=mix.value==='all';
  const terms=Object.entries(entry()?.terms||{});
  const wideInfo=panel.querySelector('[data-wide]');
  wideInfo.hidden=!wide;
  panel.querySelector('[data-custom]').hidden=wide;
- choices.innerHTML=terms.map(([term,list])=>{
- const topics=list.filter(topic=>!wide||(!seen.has(topic)&&seen.add(topic)));
+ choices.innerHTML=terms.map(([term,topics])=>{
  return '<fieldset><legend>'+esc(term)+'</legend>'+topics.map(topic=>'<label class="pick"><input type="checkbox" checked value="'+esc(JSON.stringify({term,topic}))+'">'+esc(topic)+'</label>').join('')+'</fieldset>'}).join('');
- wideInfo.textContent=seen.size+' topics across '+terms.length+(['JAMB','WAEC'].includes(grade.value)?' revision blocks':' terms')+'. Exam-style questions rotate through different topics before repeating any.';
+ wideInfo.textContent=new Set(terms.flatMap(([,topics])=>topics)).size+' topics across '+terms.length+(['JAMB','WAEC'].includes(grade.value)?' revision blocks':' terms')+'. Exam-style questions rotate through different topics before repeating any.';
  summary()
  }else guide()
  }
