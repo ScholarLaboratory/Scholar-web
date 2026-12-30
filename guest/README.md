@@ -13,3 +13,7 @@ Term placements are editorial suggestions informed by Lagos schemes on https://s
 ## Facilitator drafting
 
 Configure OPENAI_API_KEY as a secret on the Worker serving /api and redeploy. The Next /play proxy uses that same hosted Worker. Never expose the API key through NEXT_PUBLIC variables or enter it in the facilitator field. Use a project with API billing, spending alerts and access to gpt-4.1-mini. Drafting sends subject, class, term, topic, learning concepts and difficulty to OpenAI. The facilitator key stays with Scholar. Each click requests five questions and can incur API charges. Review, edit and submit up to 20 questions per set before moderation. The built-in question generator works without API billing.
+
+## Approved question bank
+
+Approval makes tagged Studio questions eligible for matching class, subject, term, topic and difficulty draws. AI, typed and CSV questions share the same moderation rules. Unpublish from Review → Published to withdraw a set from future draws. Existing rooms retain their fixed question and answer order. Automatic fill draws approved questions first and fills gaps from local generators without AI calls. Bank-only rounds require enough distinct prompts. The count endpoint returns no answers.

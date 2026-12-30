@@ -19,6 +19,10 @@ async function scholar(db,d,me,env){
  const sql=(q,...args)=>db.prepare(q).bind(...args),uid=me.id,now=Date.now();
  const rows=async(q,...args)=>(await sql(q,...args).all()).results;
  switch(d.action){
+ case 'bank':{
+ requireThat(validChoice(d),'Choose a valid topic and difficulty.');
+ return {count:await bankDraw(db,d,0)}
+ }
  case 'draft':{
  requireThat(validChoice(d),'Choose a valid class, term, topic and difficulty.');
  if(!await moderator(d.pin))throw Error('Enter your private facilitator key.');

@@ -151,3 +151,31 @@ assert.equal((await mockDraft(...draftArgs,{OPENAI_API_KEY:'dummy'})).cards.leng
 sample[1][2]='One';
 await assert.rejects(mockDraft(...draftArgs,{OPENAI_API_KEY:'dummy'}),/Invalid/);
 console.log(slots,'class-subject terms, AI access, prompt and response validation passed.');
+
+const bankFocus={...focus,mode:'solo',source:'bank',count:3};
+const submitSet=async (items,level=focus.level)=>{
+ const body='Test set '+crypto.randomUUID();
+ await invoke(one,'publish',{...focus,level,body,cards:items});
+ return (await invoke(one,'feed',{filter:'mine'})).list.find(p=>p.body===body).id
+};
+const question=n=>['Bank prompt '+n,'A','B','C','D',1,'Private solution'];
+const approve=id=>sql.prepare("UPDATE posts SET status='approved' WHERE id=?").run(id);
+const firstSet=await submitSet([question(1),question(2)]);
+assert.deepEqual(await invoke(one,'bank',focus),{count:0});
+approve(firstSet);
+approve(await submitSet([question(4)],'Expert'));
+assert.deepEqual(await invoke(one,'bank',focus),{count:2});
+await assert.rejects(invoke(one,'create',bankFocus),/Only 2/);
+const mixed=await invoke(one,'create',{...bankFocus,source:'mixed'});
+assert.equal(mixed.questions.length,3);
+assert.equal(mixed.bankCount,2);
+const secondSet=await submitSet([question(2),question(3)]);
+approve(secondSet);
+assert.deepEqual(await invoke(one,'bank',focus),{count:3});
+const reused=await invoke(one,'create',bankFocus);
+assert.equal(new Set(reused.questions.map(q=>q[0])).size,3);
+assert(reused.questions.every(q=>q.length===5&&q[0].startsWith('Bank prompt')));
+sql.prepare("UPDATE posts SET status='rejected' WHERE id=?").run(secondSet);
+assert.deepEqual(await invoke(one,'bank',focus),{count:2});
+assert.deepEqual((await invoke(one,'state',reused.session)).questions,reused.questions);
+console.log('Bank approval, filtering, deduplication, fill, revocation and room snapshots passed.');

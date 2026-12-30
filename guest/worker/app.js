@@ -20,7 +20,28 @@ function bindPicker(f,topic){
  const {student,grade,group,subject}=f.elements;
  const {term,topic:unit,level}=f.elements;
  const entry=()=>outline[grade.value]?.[subject.value];
+ let request=0;
+ async function availability(){
+ const status=f.querySelector('[data-bank]');
+ if(!status)return;
+ const id=++request;
+ const {source,count}=f.elements;
+ source.setCustomValidity('');
+ if(!unit.value){status.textContent='';return}
+ if(source.value==='builtin'){status.textContent='This round uses built-in practice questions.';return}
+ status.textContent='Checking the question bank…';
+ try{
+ const data=await api('bank',{grade:grade.value,subject:subject.value,term:term.value,topic:unit.value,level:level.value});
+ if(request!==id)return;
+ const deficit=Math.max(0,Number(count.value)-data.count);
+ const message='Choose automatic fill or a shorter round.';
+ status.textContent=data.count+' approved for this topic and difficulty. '+(deficit?(source.value==='bank'?message:deficit+' built-in questions will complete the round.'):'Every question will come from the bank.');
+ if(source.value==='bank'&&deficit)source.setCustomValidity(message)
+ }catch{if(request===id)status.textContent='Bank count unavailable. We’ll check when you start.'}
+ }
+ if(f.elements.source)f.elements.source.onchange=f.elements.count.onchange=availability;
  function guide(){
+ availability();
  const info=entry(),box=f.querySelector('[data-guide]');
  if(!info){box.textContent='Choose your class to see topics.';return}
  const numeric=subject.value==='Mathematics';
@@ -104,7 +125,7 @@ function arena(mode,params){
  const subtitle=solo?'Answer at your own pace within the timer. Review every solution when you finish.':duel?'Send one opponent a private link. Start once you’re both in the lobby.':'Send teammates your team code and give opposing captains a separate code. Team accuracy determines the winner.';
  app.innerHTML='<div class="quick">'+Object.entries(modes).map(([k,t])=>'<a class="btn '+(mode===k?'selected':'')+'" href="#'+k+(setId?'&set='+encodeURIComponent(setId):'')+'">'+t+'</a>').join('')+'</div>'+
  '<div class="grid"><section><span class="tag">New round</span><h2>'+modes[mode]+'</h2><p>'+subtitle+'</p><form id="create">'+fields(!duel&&!solo)+
- (setId?'<p class="team">Study club · Selected question set</p>'+studentField(profile.me.grade):selector()+'<label>Questions<select name="count"><option>3</option><option selected>5</option><option>8</option></select></label>')+
+ (setId?'<p class="team">Study club · Selected question set</p>'+studentField(profile.me.grade):selector()+'<label>Question source<select name="source"><option value="mixed">Approved bank + automatic fill</option><option value="bank">Approved bank only</option><option value="builtin">Built-in questions only</option></select></label><small data-bank aria-live="polite"></small><label>Questions<select name="count"><option>3</option><option selected>5</option><option>8</option></select></label>')+
  '<label>Time<select name="duration"><option value="60">1 minute</option><option selected value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label><button class="primary">'+(solo?'Start practice':'Create room')+' →</button></form></section>'+
  '<aside><span class="tag">Already invited?</span><h2>Join a room</h2><form id="enter"><label>Invite code<input required name="code" minlength="10" maxlength="10" placeholder="10 characters"></label><button class="primary">Find room →</button></form><div class="team"><strong>Fair play</strong><p>Everyone receives the same questions and answer order. Correct answers earn 10 XP.</p>Use a separate browser or device for each player.</div>'+recent()+'</aside></div>';
  const f=$('create');f.elements.name.value=profile.me.alias;
@@ -143,7 +164,7 @@ async function feed(filter){
  function btn(title,fn){const b=document.createElement('button');b.textContent=title;b.onclick=async()=>{b.disabled=true;try{await fn()}catch(e){toast(e.message)}finally{b.disabled=false}};bar.append(b)}
  async function update(action,d){await api(action,d);await feed(filter)}
  if(staff){
- if(p.status==='pending')btn('Approve',()=>update('review',{pin,post:p.id,status:'approved'}));
+ if(p.status==='pending')btn(p.topic&&p.count?'Approve & add to bank':'Approve',()=>update('review',{pin,post:p.id,status:'approved'}));
  btn(p.status==='pending'?'Reject':'Unpublish',()=>update('review',{pin,post:p.id,status:'rejected'}))
  }else if(p.status==='approved'){
  if(!mine)btn(p.following?'Unfollow':'+ Follow',()=>update('follow',{on:!p.following,target:p.author}));
@@ -158,7 +179,7 @@ async function feed(filter){
 }
 function studio(){
  draft=[];
- app.innerHTML=hero('Create & share','Question studio','Write a study post, add questions or import a CSV file. A facilitator checks each submission before it goes live.')+
+ app.innerHTML=hero('Create & share','Question studio','Write a study post, add questions or import a CSV file. Approved questions join the reusable bank for this class, subject, term, topic and difficulty.')+
  '<section><form id="editor"><div class="grid">'+selector()+'</div><label>Study post or set introduction<textarea name="body" required minlength="8" maxlength="800" placeholder="Share a study tip or describe your quiz…"></textarea></label><p>Academic topics only. Leave out names, contact information and links.</p><div class="quick"><button type="button" id="add">＋ Add question</button><a class="btn" download="questions.csv" id="sample">Sample CSV ↓</a></div><details><summary>Facilitator AI drafts</summary><p>Draft five questions for the selected class, subject, term, topic and difficulty. Check every answer before submitting. Only enter your facilitator key here.</p><label>Facilitator key<input id="aiKey" type="password" autocomplete="off"></label><button type="button" id="ai">Draft 5 questions</button></details><label>Import up to 20 questions<input type="file" id="csv" accept=".csv"></label><div id="cards"></div><button class="primary">Submit for review →</button></form></section>';
  bindPicker($('editor'));
  if(!profile.aiReady){

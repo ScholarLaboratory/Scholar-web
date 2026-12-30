@@ -50,7 +50,7 @@ function view(s,key,now){
  requireThat(me,'This player session is unavailable.');
  const own=s.teams.find(t=>t.players.includes(me)),stage=phase(s,now),done=stage==='results',host=s.host===key;
  const qs=s.cards||s.ids.map(i=>banks[s.subject][i]);
- return {grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
+ return {bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
  ...(stage==='lobby'?{teamCode:own.code,...(host?{captainCode:s.captain}:{})}:{}),
  questions:done?qs:stage==='live'?qs.map(q=>q.slice(0,5)):[],
  answers:me.answers,chat:stage==='live'?own.chat:[],
@@ -60,6 +60,24 @@ function view(s,key,now){
  })}
 }
 import {available,allowed,deck,grades} from './curriculum.js';
+// Query approved posts directly so revoking a set affects all future draws.
+// Select at most eight cards, keeping the newest version of repeated prompts.
+async function bankDraw(db,d,count){
+ const query=`WITH candidates AS (
+ SELECT j.value card, row_number() OVER (
+ PARTITION BY lower(trim(json_extract(j.value,'$[0]')))
+ ORDER BY p.created DESC,p.id,j.key) priority
+ FROM posts p, json_each(p.cards) j
+ WHERE p.status='approved' AND p.grade=? AND p.subject=? AND p.term=?
+ AND p.topic=? AND p.difficulty=?
+ ), pool AS (SELECT card FROM candidates WHERE priority=1) `;
+ const stmt=count? 'SELECT card FROM pool ORDER BY random() LIMIT ?':'SELECT count(*) total FROM pool';
+ const args=[d.grade,d.subject,d.term,d.topic,d.level];
+ const prepared=db.prepare(query+stmt);
+ if(!count)return (await prepared.bind(...args).first()).total;
+ const rows=await prepared.bind(...args,count).all();
+ return rows.results.map(row=>JSON.parse(row.card))
+}
 export async function game(db,d){
  const sql=(q,...args)=>db.prepare(q).bind(...args);
  const now=Date.now(),key=crypto.randomUUID();
@@ -67,7 +85,10 @@ export async function game(db,d){
  requireThat((d.setId||available(d.subject,d.grade)||(!d.grade&&Object.hasOwn(banks,d.subject)))&&[60,120,180,300].includes(d.duration),'Choose a subject and timer.');
  const id=crypto.randomUUID();
  const mode=['duel','solo','school','class','team'].includes(d.mode)?d.mode:'team';
- let cards=null;
+ let cards=null,bankCount=0;
+ const source=d.source??'builtin';
+ requireThat(['builtin','mixed','bank'].includes(source),'Choose a question source.');
+ if(source!=='builtin')requireThat(!d.setId&&validChoice(d),'Choose a valid topic for the question bank.');
  if(d.setId){
  const set=await sql("SELECT * FROM posts WHERE id=? AND status='approved' AND cards<>'[]'",d.setId).first();
  requireThat(set,'This set is unavailable.');
@@ -79,11 +100,18 @@ export async function game(db,d){
  const count=[3,5,8].includes(d.count)?d.count:5;
  if(d.term!==undefined||d.topic!==undefined||d.level!==undefined){
  requireThat(validChoice(d),'Select a topic for this class and term.');
- cards=generate(d,count)
+ cards=source==='builtin'?[]:await bankDraw(db,d,count);
+ bankCount=cards.length;
+ requireThat(source!=='bank'||bankCount===count,'Only '+bankCount+' approved questions match. Choose a shorter round or use automatic fill.');
+ if(bankCount<count){
+ const seen=new Set(cards.map(q=>q[0].trim().toLowerCase()));
+ const extra=generate(d,count).filter(q=>!seen.has(q[0].trim().toLowerCase()));
+ cards=shuffled(cards.concat(extra.slice(0,count-bankCount)))
+ }
  }else cards=deck(d.subject,d.grade,count)
  }
  }
- const s={...(cards?{term:d.term,topic:d.topic,level:d.level}:{}),grade:d.grade,mode,cards,subject:d.subject,duration:d.duration,host:key,captain:code(),teams:[],ids:cards?cards.map((_,i)=>i):shuffled([0,1,2,3,4,5,6,7]).slice(0,[3,5,8].includes(d.count)?d.count:5)};
+ const s={bankCount,...(cards?{term:d.term,topic:d.topic,level:d.level}:{}),grade:d.grade,mode,cards,subject:d.subject,duration:d.duration,host:key,captain:code(),teams:[],ids:cards?cards.map((_,i)=>i):shuffled([0,1,2,3,4,5,6,7]).slice(0,[3,5,8].includes(d.count)?d.count:5)};
  enter(s,team(s,d),d,key);
  if(mode==='solo'){s.start=now;s.end=now+s.duration*1000}
  await db.batch([sql('DELETE FROM rooms WHERE expires<=?',now),sql('INSERT INTO rooms VALUES(?,0,?,?)',id,JSON.stringify(s),now+86400000),...[s.captain,s.teams[0].code].map(c=>sql('INSERT INTO invites VALUES(?,?)',c,id))]);
@@ -102,7 +130,7 @@ export async function game(db,d){
  const existing=s.teams.find(t=>t.code===c);
  requireThat(stage==='lobby'&&(captain||existing),'This invitation is closed.');
  requireThat(s.mode!=='duel'||(captain&&s.teams.length===1),'Both duel places are taken.');
- if(d.action==='inspect')return {grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||'team',captain,team:existing?.name,subject:s.subject};
+ if(d.action==='inspect')return {bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||'team',captain,team:existing?.name,subject:s.subject};
  requireThat(!s.grade||allowed(d.student,s.grade),'This match is for '+s.grade+'. Choose a room that matches your class.');
  const t=captain?team(s,d):existing;
  if(captain)add=t.code;

@@ -71,7 +71,7 @@ function roster(done){
 }
 function render(){
  const s=state;
- const head='<section class="hero"><div><span class="tag">'+esc(s.subject)+focusLabel(s)+' · '+(s.grade||'Mixed')+' · '+s.duration/60+' min · '+esc(s.name)+'</span><h2>'+esc(s.team)+'</h2></div><div class="clock" id="clock"></div></section>';
+ const head='<section class="hero"><div><span class="tag">'+esc(s.subject)+focusLabel(s)+' · '+(s.grade||'Mixed')+' · '+s.duration/60+' min · '+esc(s.name)+'</span><h2>'+esc(s.team)+'</h2>'+(s.bankCount?'<small>'+s.bankCount+' of '+s.count+' from the approved bank</small>':'')+'</div><div class="clock" id="clock"></div></section>';
  if(s.stage==='lobby'){
  if(s.mode==='duel'){
  app.innerHTML=head+(s.host&&s.teams.length===1?box('Opponent',s.captainCode,'Send this invitation to one friend.'):'')+'<section><h2>Duel lobby</h2>'+roster(false)+(s.host?'<button id="begin" class="primary" '+(s.teams.length<2?'disabled':'')+'>Start duel</button>':'Waiting for your host to start…')+'</section>';
