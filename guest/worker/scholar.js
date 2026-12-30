@@ -68,6 +68,17 @@ async function scholar(db,d,me,env){
  const alias=label(d.alias);await sql('UPDATE players SET alias=? WHERE id=?',alias,uid).run();return {alias}
  }
  case 'leaders':{
+ if(d.jamb){
+ const board=await rows(`WITH attempts AS (
+ SELECT player, jamb_marks marks, total, topic, difficulty, subject,
+ row_number() OVER(PARTITION BY player ORDER BY jamb_marks DESC,total DESC,finished DESC,room) best
+ FROM results WHERE jamb_marks IS NOT NULL AND finished>=?
+ ), ranked AS (
+ SELECT *,rank() OVER(ORDER BY marks DESC) place FROM attempts WHERE best=1
+ ) SELECT alias, ranked.* FROM ranked JOIN players ON players.id=player
+ WHERE place<=20 OR player=? ORDER BY place,alias,player`,d.week?monday():0,uid);
+ return {board,me}
+ }
  const board=await rows('WITH scores AS (SELECT player, sum(points)*10 xp,count(*) rounds FROM results WHERE finished>=? AND (? IS NULL OR grade=?) GROUP BY player), ranked AS (SELECT scores.*,rank() OVER(ORDER BY xp DESC) place FROM scores) SELECT alias,ranked.* FROM ranked JOIN players ON players.id=player WHERE place<=20 OR player=? ORDER BY place,alias LIMIT 100',d.week?monday():0,d.grade||null,d.grade||null,uid);
  return {board,me}
  }
@@ -116,6 +127,6 @@ async function scholar(db,d,me,env){
 async function award(db,id,s){
  const qs=s.cards||s.ids.map(i=>banks[s.subject][i]);
  const finished=Math.min(Date.now(),s.end);
- const records=s.teams.flatMap(t=>t.players.filter(p=>p.uid).map(p=>db.prepare('INSERT OR IGNORE INTO results(room,player,subject,mode,points,total,finished,grade,term,topic,difficulty) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(id,p.uid,s.subject,s.mode||'team',p.answers.filter((a,i)=>a===qs[i][5]).length,qs.length,finished,s.grade||null,s.term||null,s.topic||null,s.level||null)));
+ const records=s.teams.flatMap(t=>t.players.filter(p=>p.uid).map(p=>db.prepare('INSERT OR IGNORE INTO results(room,player,subject,mode,points,total,finished,grade,term,topic,difficulty,jamb_marks) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(id,p.uid,s.subject,s.mode||'team',p.answers.filter((a,i)=>a===qs[i][5]).length,qs.length,finished,s.grade||null,s.term||null,s.topic||null,s.level||null,jambScore(s,p)?.total??null)));
  if(records.length)await db.batch(records)
 }

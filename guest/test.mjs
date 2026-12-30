@@ -32,6 +32,7 @@ import worker from './dist/server/index.js';
 sql.exec(readFileSync('drizzle/0001_scholar.sql','utf8'));
 sql.exec(readFileSync('drizzle/0002_grade.sql','utf8'));
 sql.exec(readFileSync('drizzle/0003_focus.sql','utf8'));
+sql.exec(readFileSync('drizzle/0004_jamb.sql','utf8'));
 const one=crypto.randomUUID(),two=crypto.randomUUID();
 async function invoke(guest,action,params={}){
  const response=await worker.fetch(new Request('https://scholar.example/api',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({guest,action,...params})}),{DB:db});
@@ -309,4 +310,45 @@ console.log('Custom counts, seconds and availability passed');
  assert.equal(final.stage,'results');
  assert(final.questions.every(q=>q.length===7));
  console.log('JAMB 60/40/40/40, shared two-hour paper, timed section boundaries and results passed.');
+}
+
+{
+ const students=[crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID()];
+ for(const who of students)await invoke(who,'grade',{grade:'JAMB'});
+ const config={grade:'JAMB',level:'Intermediate',mode:'team',team:'Red',name:'Ade',source:'practice',timing:'shared',duration:7200,
+ subjects:['English Language','Mathematics','Physics','Chemistry'].map((subject,i)=>({subject,count:i?40:60}))};
+ const host=await invoke(students[0],'create',config);
+ const opponent=await invoke(students[1],'join',{code:host.captainCode,team:'Blue',name:'Ife'});
+ const mate=await invoke(students[2],'join',{code:opponent.teamCode,name:'Chi'});
+ await invoke(students[0],'start',host.session);
+ now+=5100;
+ assert.equal((await invoke(students[0],'state',host.session)).jamb,null);
+ // Simulate different patterns of correct and skipped questions on a full paper.
+ const room=JSON.parse(sql.prepare('SELECT state FROM rooms WHERE id=?').get(host.session.id).state);
+ const targets=[[60,0,0,0],[0,20,20,10],[15,10,10,20]];
+ room.teams.flatMap(t=>t.players).forEach((player,j)=>{
+ room.parts.forEach((p,k)=>{
+ for(let n=0;n<targets[j][k];n++)player.answers[p.first+n]=room.cards[p.first+n][5]
+ })
+ });
+ sql.prepare('UPDATE rooms SET state=? WHERE id=?').run(JSON.stringify(room),host.session.id);
+ now+=7200000;
+ const red=await invoke(students[0],'state',host.session);
+ const blue=await invoke(students[1],'state',opponent.session);
+ assert.deepEqual(red.jamb,{marks:[10000,0,0,0],total:10000});
+ assert.deepEqual(blue.jamb,{marks:[0,5000,5000,2500],total:12500});
+ assert(blue.teams[1].accuracy>red.teams[0].accuracy);
+ for(const week of [true,false]){
+ const {board}=await invoke(students[0],'leaders',{jamb:true,week});
+ assert.deepEqual(board.map(p=>[p.place,p.marks]),[[1,12500],[1,12500],[3,10000]]);
+ }
+ const retry=await invoke(students[1],'create',{...config,mode:'solo',subjects:config.subjects.map(s=>({...s,count:3}))});
+ const stored=JSON.parse(sql.prepare('SELECT state FROM rooms WHERE id=?').get(retry.session.id).state);
+ for(const p of stored.parts)await invoke(students[1],'answer',{...retry.session,q:p.first,answer:stored.cards[p.first][5]});
+ now+=7200000;
+ const finished=await invoke(students[1],'state',retry.session);
+ assert.equal(finished.jamb.total,13332);
+ assert.deepEqual((await invoke(students[1],'leaders',{jamb:true})).board.map(p=>p.marks),[13332,12500,10000]);
+ assert.equal((await invoke(students[1],'profile')).history[0].jamb_marks,13332);
+ console.log('JAMB weighted ranking, skipped questions, ties, rounding and best attempt passed.');
 }

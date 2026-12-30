@@ -33,3 +33,7 @@ Hosts can enter the exact number of questions and a shared timer (1 second throu
 ## Multi-subject exams
 
 Open /play#team&exam=jamb or /play#solo&exam=jamb. The JAMB preset uses 60 English, 40 Maths, 40 Physics and 40 Chemistry questions in 120 minutes. Choose a different class for a custom school paper. Each subject draws across all available terms for the selected standard and difficulty. One clock allows free navigation. Separate timers open each subject at the same server-defined offset for every player. The end of one section automatically opens the next, and the sum of allocations may not exceed 180 minutes. Each correct answer earns one raw mark. These are unofficial practice scores.
+
+## JAMB mock scoring
+
+Four-subject JAMB papers award 100 marks per subject, rounding the percentage to two decimals before summing. Unanswered items earn zero. The team result averages each member’s total as a percentage of 400. Room standings list individual marks. /play#jamb and /play#jamb-week rank each player's best completed mock by total with shared ranks. These include custom four-subject papers, so question counts and difficulty can vary. Existing raw marks and XP are preserved. Earlier results lacking section breakdowns do not enter the new rankings. Apply 0004_jamb.sql before deploying.

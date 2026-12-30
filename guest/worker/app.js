@@ -164,6 +164,7 @@ function recent(){
 async function show(section,params){
  const run=last;
  menu(modes[section]?'team':section);
+ if(section==='jamb'||section==='jamb-week')return jambBoard(section==='jamb-week');
  if(section==='board'||section==='alltime')return board(section==='board');
  if(section==='club'||section==='review')return feed(section==='review'?'review':'all');
 
@@ -176,7 +177,7 @@ async function show(section,params){
  const rounds=history.slice(0,20).filter(r=>r.subject===name);
  return {name,accuracy:rounds.reduce((s,r)=>s+r.points,0)/rounds.reduce((s,r)=>s+r.total,0)}
  }).filter(r=>r.accuracy<1).sort((a,b)=>a.accuracy-b.accuracy)[0];
- const list=history.slice(0,10).map(r=>'<div class="line"><b>'+esc(r.subject)+focusLabel(r)+' · '+modes[r.mode]+'</b><span>'+r.points+'/'+r.total+' &nbsp; <b>+'+r.points*10+' XP</b></span></div>').join('')||'<p>Play your first round to see results here.</p>';
+ const list=history.slice(0,10).map(r=>'<div class="line"><b>'+esc(r.subject)+focusLabel(r)+' · '+modes[r.mode]+'</b><span>'+(r.jamb_marks!=null?marksLabel(r.jamb_marks)+' / 400':r.points+'/'+r.total)+' &nbsp; <b>+'+r.points*10+' XP</b></span></div>').join('')||'<p>Play your first round to see results here.</p>';
  if(section==='profile'){
  app.innerHTML=hero('Your profile',playerTag(me),'This guest profile is saved in this browser. Use a nickname and avoid personal details.')+
  '<div class="grid"><section><h2>Nickname</h2><form id="rename">'+studentField(me.grade)+'<label>Visible on the leaderboard<input name="alias" minlength="2" maxlength="24" required value="'+esc(me.alias)+'"></label><button class="primary">Save nickname</button></form><p style="margin-top:15px">Clearing browser data removes your access to this guest profile.</p><a href="#review">Facilitator access</a></section><section><h2>Recent rounds</h2>'+list+'</section></div>';
@@ -251,7 +252,7 @@ function examBuilder(mode){
  return {subject:r.subject,count:r.count,seconds:split?t:0}
  });
  if(duration<1||duration>10800)bad='Set a total time from 1 second to 180 minutes.';
- $('examTotal').innerHTML='<strong>'+total+' questions · '+(timerLabel(duration)||'0 sec')+'</strong><p>'+esc(bad||(split?'Each section closes when its time runs out. Unanswered questions score zero.':'One shared deadline for all subjects.'))+'</p>';
+ $('examTotal').innerHTML='<strong>'+total+' questions · '+(timerLabel(duration)||'0 sec')+'</strong>'+(grade.value==='JAMB'&&rows.length===4?'<p>Mock score out of 400 · Each subject carries 100 marks.</p>':'')+'<p>'+esc(bad||(split?'Each section closes when its time runs out. Unanswered questions score zero.':'One shared deadline for all subjects.'))+'</p>';
  $('makeExam').disabled=!!bad;
  return {subjects,duration,source:'practice',mode}
  }
@@ -286,11 +287,20 @@ function arena(mode,params){
  $('enter').onsubmit=e=>{e.preventDefault();location.hash='invite='+encodeURIComponent(e.target.code.value.trim().toUpperCase())};
  if(location.hash==='#join')$('enter').elements.code.focus()
 }
+function marksLabel(value){return String(value/100)}
+async function jambBoard(week){
+ const seq=last,{me,board}=await api('leaders',{jamb:true,week});if(last!==seq)return;
+ menu('board');
+ app.innerHTML=hero('JAMB mock · Shared ranks','Best scores out of 400','Your best completed four-subject JAMB mock counts once. Each subject carries 100 marks. Question counts and difficulty can vary.')+
+ '<div class="quick"><a class="btn '+(!week?'selected':'')+'" href="#jamb">All time</a><a class="btn '+(week?'selected':'')+'" href="#jamb-week">This week</a><a class="btn" href="#board">XP rankings</a></div>'+
+ '<section><h2>Top 20 and your rank</h2>'+(board.map(p=>'<div class="line '+(p.player===me.id?'mine':'')+'"><div><b>#'+p.place+' · '+playerTag({...p,id:p.player})+(p.player===me.id?' · You':'')+'</b><p>'+p.total+' questions · '+esc(p.difficulty)+'<br>'+esc(p.subject)+'</p></div><strong class="score">'+marksLabel(p.marks)+' / 400</strong></div>').join('')||'<p>No completed mocks yet.</p>')+
+ '<p>Unofficial practice scores. Equal totals share a rank.</p><a class="btn" href="#solo&exam=jamb">Take a mock</a> <a class="btn" href="#team&exam=jamb">Host a mock</a></section>'
+}
 async function board(week,grade=''){
  const seq=last,{me,board}=await api('leaders',{week,grade});if(last!==seq)return;
  menu('board');
  app.innerHTML=hero('Top 20 · Shared ranks','Leaderboard','Earn 10 XP for each correct answer in a completed round. Weekly rankings restart on Monday at 00:00 UTC.')+
- '<div class="quick"><a class="btn '+(week?'selected':'')+'" href="#board">This week</a><a class="btn '+(!week?'selected':'')+'" href="#alltime">All time</a></div>'+
+ '<div class="quick"><a class="btn '+(week?'selected':'')+'" href="#board">This week</a><a class="btn '+(!week?'selected':'')+'" href="#alltime">All time</a><a class="btn" href="#jamb">JAMB · /400</a></div>'+
  '<section><label>Filter by question standard<select id="boardgrade"><option value="">All levels</option>'+gradeList(grade)+'</select></label>'+(board.map(p=>'<div class="line '+(p.player===me.id?'mine':'')+'"><div><b>'+(p.place<=3?['🥇','🥈','🥉'][p.place-1]:'#'+p.place)+' '+playerTag({...p,id:p.player})+(p.player===me.id?' · You':'')+'</b><p>'+p.rounds+' rounds</p></div><strong class="score">'+p.xp+' XP</strong></div>').join('')||'<p>No scores yet. Finish a round to claim the first spot.</p>')+'<a class="btn" href="#solo">Practice now →</a></section>'; $('boardgrade').onchange=e=>board(week,e.target.value)
 }
 async function feed(filter){

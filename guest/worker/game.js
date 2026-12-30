@@ -88,6 +88,17 @@ function phase(s,now){
  const first=index===null?0:s.parts[index].first;
  return now>=s.end||s.teams.every(t=>t.players.every(p=>p.answers.every((a,i)=>i<first||a!==null)))?'results':'live'
 }
+// Store hundredths of a mark. Rounding once per subject makes the four
+// displayed contributions add up to the exact score used for ranking.
+function jambScore(s,player){
+ if(s.grade!=='JAMB'||s.parts?.length!==4)return null;
+ const marks=s.parts.map(({first,count})=>{
+ let correct=0;
+ for(let i=first;i<first+count;i++)if(player.answers[i]===s.cards[i][5])correct++;
+ return Math.round(correct*10000/count)
+ });
+ return {marks,total:marks.reduce((sum,value)=>sum+value,0)}
+}
 function view(s,key,now,cached){
  const me=s.teams.flatMap(t=>t.players).find(p=>p.key===key);
  requireThat(me,'This player session is unavailable.');
@@ -95,13 +106,14 @@ function view(s,key,now,cached){
  const qs=s.cards||s.ids.map(i=>banks[s.subject][i]);
  const active=currentPart(s,now);
  const reuse=stage==='live'&&s.parts&&cached===(active??'all');
- return {parts:s.parts,active,coverage:reuse?undefined:s.coverage,practiceCount:s.practiceCount,bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
+ const jamb=done?jambScore(s,me):null;
+ return {jamb,parts:s.parts,active,coverage:reuse?undefined:s.coverage,practiceCount:s.practiceCount,bankCount:s.bankCount,grade:s.grade,term:s.term,topic:s.topic,level:s.level,mode:s.mode||"team",count:s.ids.length,now,stage,host,name:me.name,team:own.name,subject:s.subject,duration:s.duration,start:s.start,end:s.end,
  ...(stage==='lobby'?{teamCode:own.code,...(host?{captainCode:s.captain}:{})}:{}),
  questions:reuse?undefined:done?qs:stage==='live'?qs.map((q,i)=>active===null||partContains(s.parts[active],i)?q.slice(0,5):null):[],
  answers:me.answers,chat:stage==='live'?own.chat:[],
  teams:s.teams.map(t=>{
- const players=t.players.map(p=>({name:p.name,...(done?{score:p.answers.filter((a,i)=>a===qs[i][5]).length}:{})}));
- return {name:t.name,players,...(done?{accuracy:players.reduce((a,p)=>a+p.score,0)/(s.ids.length*players.length)}:{})}
+ const players=t.players.map(p=>({name:p.name,...(done?{marks:jamb?jambScore(s,p).total:null,score:p.answers.filter((a,i)=>a===qs[i][5]).length}:{})}));
+ return {name:t.name,players,...(done?{accuracy:jamb?players.reduce((a,p)=>a+p.marks,0)/(40000*players.length):players.reduce((a,p)=>a+p.score,0)/(s.ids.length*players.length)}:{})}
  })}
 }
 import {available,allowed,deck,grades} from './curriculum.js';

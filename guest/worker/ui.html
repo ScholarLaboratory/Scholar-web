@@ -76,7 +76,7 @@ function box(title,code,help){return '<section><span class="tag">'+title+'</span
 async function copy(b,link){const code=b.closest('section').querySelector('.num').textContent;const text=link?invite(code):code;try{await navigator.clipboard.writeText(text);toast('Copied')}catch{prompt('Copy this invitation',text)}}
 function roster(done){
  const teams=state.teams.slice().sort((a,b)=>b.accuracy-a.accuracy);
- return teams.map(t=>'<div class="team '+(t.name===state.team?'mine':'')+'"><div class="row"><strong>'+(done&&t.accuracy===teams[0].accuracy?'🏆 ':'')+esc(t.name)+'</strong><span class="score">'+(done?+(t.accuracy*100).toFixed(2)+'%':t.players.length+'/8')+'</span></div>'+t.players.map(p=>esc(p.name)+(t.name===state.team&&p.name===state.name?' (you)':'')+(done?' · '+p.score+'/'+state.count:'')).join(' &nbsp; · &nbsp; ')+'</div>').join('')
+ return teams.map(t=>'<div class="team '+(t.name===state.team?'mine':'')+'"><div class="row"><strong>'+(done&&t.accuracy===teams[0].accuracy?'🏆 ':'')+esc(t.name)+'</strong><span class="score">'+(done?+(t.accuracy*100).toFixed(2)+'%':t.players.length+'/8')+'</span></div>'+t.players.map(p=>esc(p.name)+(t.name===state.team&&p.name===state.name?' (you)':'')+(done?' · '+(state.jamb?marksLabel(p.marks)+'/400':p.score+'/'+state.count):'')).join(' &nbsp; · &nbsp; ')+'</div>').join('')
 }
 function render(){
  const s=state;
@@ -91,7 +91,7 @@ function render(){
  if(s.stage==='results'){
  const score=s.answers.filter((a,i)=>a===s.questions[i][5]).length;
 
- app.innerHTML='<section class="hero"><div><span class="tag">Final standings</span><h1>'+score+'/'+s.count+' correct</h1><p>+'+score*10+' XP · Skipped questions count as misses.</p></div>'+trophy+'</section><div class="grid"><section><h2>'+modes[s.mode]+'</h2>'+scoreBreakdown(s)+roster(true)+'<a href="#board" class="btn">Leaderboard →</a> <a href="#home" class="btn">Dashboard</a></section><section><h2>Answer review</h2>'+s.questions.map((q,i)=>'<details><summary>'+(s.answers[i]===q[5]?'✓ ':'○ ')+(i+1)+'. '+(s.coverage?esc([s.coverage[i].subject,s.coverage[i].topic].filter(Boolean).join(' · '))+' · ':'')+esc(q[0])+'</summary><p>Your answer · '+(ABC[s.answers[i]]||'Skipped')+'<br>Correct · '+ABC[q[5]]+' — '+esc(q[q[5]+1])+'</p>'+esc(q[6])+'</details>').join('')+'</section></div>';return}
+ app.innerHTML='<section class="hero"><div><span class="tag">Final standings</span><h1>'+(s.jamb?marksLabel(s.jamb.total)+' / 400':score+'/'+s.count+' correct')+'</h1>'+(s.jamb?'<p>'+score+' of '+s.count+' correct · JAMB mock</p>':'')+'<p>+'+score*10+' XP · Skipped questions count as misses.</p></div>'+trophy+'</section><div class="grid"><section><h2>'+modes[s.mode]+'</h2>'+scoreBreakdown(s)+roomRanks(s)+roster(true)+'<a href="'+(s.jamb?'#jamb':'#board')+'" class="btn">Leaderboard →</a> <a href="#home" class="btn">Dashboard</a></section><section><h2>Answer review</h2>'+s.questions.map((q,i)=>'<details><summary>'+(s.answers[i]===q[5]?'✓ ':'○ ')+(i+1)+'. '+(s.coverage?esc([s.coverage[i].subject,s.coverage[i].topic].filter(Boolean).join(' · '))+' · ':'')+esc(q[0])+'</summary><p>Your answer · '+(ABC[s.answers[i]]||'Skipped')+'<br>Correct · '+ABC[q[5]]+' — '+esc(q[q[5]+1])+'</p>'+esc(q[6])+'</details>').join('')+'</section></div>';return}
  if(['duel','solo'].includes(s.mode)){app.innerHTML=head+'<section id="question"></section>';question();clock();return}
  app.innerHTML=head+'<div class="grid"><section id="question"></section><aside><h2>Team chat</h2><p>Only '+esc(s.team)+' can see this. Tap a tag to open that question.</p><div class="chat" id="messages" aria-live="polite"></div><div id="quick"></div><form id="chat" class="inline"><input aria-label="Tagged answer" id="message" maxlength="30" placeholder="@3 answer is B" required><button>Send</button></form><small>Use a tagged answer or quick phrase. Chat closes at the end.</small></aside></div>';
  $('chat').onsubmit=e=>{e.preventDefault();act('chat',{text:$('message').value});$('message').value=''};question();updateChat();clock()
@@ -100,12 +100,21 @@ function subjectList(s){
  if(!s.parts)return '';
  return '<div class="quick">'+s.parts.map(p=>'<span class="tag">'+esc(p.subject)+' · '+p.count+' Q'+(p.seconds?' · '+timerLabel(p.seconds):'')+'</span>').join('')+'</div>'
 }
+function roomRanks(s){
+ if(!s.jamb||s.mode==='solo')return '';
+ const players=s.teams.flatMap(team=>team.players.map(p=>({...p,team:team.name}))).sort((a,b)=>b.marks-a.marks);
+ let rank=0;
+ return '<h2>Student rankings</h2>'+players.map((p,i)=>{
+ if(!i||players[i-1].marks!==p.marks)rank=i+1;
+ return '<div class="line"><div><b>#'+rank+' · '+esc(p.name)+'</b><br>'+esc(p.team)+'</div><strong>'+marksLabel(p.marks)+' / 400</strong></div>'
+ }).join('')+'<h2>Team averages</h2>'
+}
 function scoreBreakdown(s){
  if(!s.parts)return '';
- return '<h2>Your subject scores</h2>'+s.parts.map(p=>{
+ return '<h2>Your subject scores</h2>'+s.parts.map((p,j)=>{
  const correct=s.questions.slice(p.first,p.first+p.count).filter((q,i)=>s.answers[p.first+i]===q[5]).length;
- return '<div class="line"><strong>'+esc(p.subject)+'</strong><span>'+correct+' / '+p.count+' · '+Math.round(100*correct/p.count)+'%</span></div>'
- }).join('')+'<small>Practice scores use one mark per correct answer.</small>'
+ return '<div class="line"><strong>'+esc(p.subject)+'</strong><span>'+correct+' / '+p.count+' · '+(s.jamb?marksLabel(s.jamb.marks[j])+' / 100':Math.round(100*correct/p.count)+'%')+'</span></div>'
+ }).join('')+(s.jamb?'<small>Correct ÷ questions × 100 per subject, rounded to two decimals. Unofficial JAMB practice score.</small>':'<small>Practice scores use one mark per correct answer.</small>')
 }
 function allowedIndex(i){return !!state.questions[i]}
 function go(i){
