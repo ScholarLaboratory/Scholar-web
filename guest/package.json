@@ -8,5 +8,8 @@
   "dependencies": {
     "@netlify/database": "2.0.6",
     "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "pglite-test": "npm:@electric-sql/pglite@0.6.4"
   }
 }

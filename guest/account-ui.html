@@ -1,0 +1,18 @@
+<style>
+#identity{max-width:940px;margin:0 auto 12px;background:#eae6ff;color:#392884;border-radius:18px;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#identity .quick{margin:0}#identity button{padding:9px 14px;width:auto}
+#accessBox{border:none;border-radius:24px;padding:25px;color:#19183e;width:min(420px,94vw);max-height:90dvh}
+#accessBox::backdrop{background:#18094b99}#authError{color:#a12635}#accessBox button{margin-top:9px}
+</style>
+<div id="identity"></div>
+<dialog id="accessBox" aria-labelledby="authTitle"><form id="accountForm">
+<span class="tag">Scholar · Student account</span><h2 id="authTitle"></h2><p id="authHelp"></p>
+<label>Private username<input id="authUser" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="4" maxlength="24" pattern="[A-Za-z][A-Za-z0-9_]{3,23}"></label>
+<small>Start with a letter. Use 4–24 letters, digits or underscores.</small>
+<label>Password<input id="authPass" type="password" minlength="12" maxlength="128" required></label><small>At least 12 characters. Try a phrase of unrelated words.</small>
+<div id="authConfirm"><label>Confirm password<input id="repeatPass" type="password" autocomplete="new-password"></label></div>
+<div role="alert" id="authError"></div>
+<button class="primary" id="authSubmit"></button>
+<button type="button" id="authSwitch"></button>
+<button type="button" id="cancelAuth">Cancel</button>
+</form></dialog>
