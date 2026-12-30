@@ -21,3 +21,7 @@ Approval makes tagged Studio questions eligible for matching class, subject, ter
 ## Offline practice bank
 
 The build compiles original exercises and answer keys into server-only compressed packs from the curriculum pairs, calculation rules and applications.txt. No provider or API key is needed. The default round draws facilitator-approved items first and fills from Scholar practice. Practice-only rounds draw exclusively from those packs. Run node export.mjs /tmp/Scholar-review.csv to make a private review file with answer keys. Never serve this file publicly. Shared SS material also appears in WAEC and JAMB revision. The number of placements counts those repeats and variations on common facts. These are suggested practice materials pending subject-teacher review.
+
+## Exam-style rounds
+
+Exam-style practice is the default for new topic rounds. The quick drills option retains recall practice. Each line of situations.txt holds a subject, topic, ordered answer labels, instruction and four situations. The build checks these labels against the corresponding curriculum unit. Keep the four scenarios in the same order as their labels. applied.mjs creates the single-situation and comparative questions, maths.mjs checks numerical word problems, and exam-items.txt adds extended items to exam tracks and higher difficulty rounds. All are original exercises, with shared material across levels. They have not been endorsed by an exam board.

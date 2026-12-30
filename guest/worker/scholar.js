@@ -38,7 +38,7 @@ async function scholar(db,d,me,env){
  const anchors=unit.pairs?.map(pair=>pair[0]).join(', ')||d.topic;
  const prompt='Create five distinct original Nigerian secondary school practice questions. '+
  [d.grade,d.subject,d.term,d.topic,d.level].join(' / ')+'. '+demand[d.level]+
- ' Focus on '+anchors+'. Use Nigerian examples where appropriate. Avoid official exam claims. '+
+ ' Focus on '+anchors+'. Write original four-option exam problems using brief Nigerian scenarios, data or short extracts. Test application, prediction and inference with plausible distractors. Avoid matching lists, isolated definitions and official exam claims. '+
  'Return JSON with cards, an array of 5 arrays formatted [question, option A, option B, option C, option D, zero-based integer correct index, explanation]. Exactly one choice is correct. Each text field must be under 500 characters.';
  const response=await fetch('https://api.openai.com/v1/chat/completions',{
  method:'POST',headers:{Authorization:'Bearer '+env.OPENAI_API_KEY,'Content-Type':'application/json'},

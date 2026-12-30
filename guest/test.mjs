@@ -108,7 +108,7 @@ for(const invalid of [{term:'Term 3'},{topic:'Integration'},{level:'Invalid'}])
 const match=await invoke(one,'create',focus);
 assert.equal((await invoke(two,'inspect',{code:match.teamCode})).topic,focus.topic);
 const practice=await invoke(one,'create',{...focus,mode:'solo'});
-assert(practice.questions.every(q=>JSON.stringify(q).includes('Solve')));
+assert(practice.questions.every(q=>q[0].includes('taxi')));
 for(let i=0;i<3;i++)await invoke(one,'answer',{...practice.session,q:i,answer:0});
 const record=(await invoke(one,'profile')).history.find(r=>r.topic===focus.topic);
 assert.equal(record.difficulty,focus.level);
@@ -197,6 +197,8 @@ for(const [grade,subject,term,topic] of [
  assert(availability.practice>=8);
  const round=await invoke(player,'create',params);
  assert.equal(round.practiceCount,8);
+ assert(round.questions.every(q=>!/Which entry matches|revision card pairs|Match these clues|Report 5k|Add .* to the result/.test(q[0])));
+ if(subject==='Biology'&&level==='Expert')assert(round.questions.some(q=>q[0].includes('Two identical leaf samples')));
  assert.equal(new Set(round.questions.map(q=>q[0])).size,8);
  assert(round.questions.every(q=>q.length===5));
  const stored=JSON.parse(sql.prepare('SELECT * FROM rooms WHERE id=?').get(round.session.id).state);
@@ -209,3 +211,17 @@ for(const [grade,subject,term,topic] of [
  }
 }
 console.log('Packed practice rounds, live answer privacy and scoring passed.');
+
+assert(html.includes('<option value="practice">Exam-style practice only'));
+const mockExam=crypto.randomUUID();
+await invoke(mockExam,'grade',{grade:'JAMB'});
+const paper=await invoke(mockExam,'create',{...focus,grade:'JAMB',mode:'solo',term:'Revision 2',subject:'Economics',topic:'Demand and supply',level:'Advanced'});
+const shortage=paper.questions.find(q=>q[0].includes('buyers demand 600'));
+assert(shortage);
+const i=paper.questions.indexOf(shortage);
+await invoke(mockExam,'answer',{...paper.session,q:i,answer:shortage.indexOf('A ₦20 price increase')-1});
+for(let j=0;j<3;j++)if(j!==i)await invoke(mockExam,'answer',{...paper.session,q:j,answer:0});
+const reviewed=await invoke(mockExam,'state',paper.session);
+assert.equal(reviewed.questions[i][5],shortage.indexOf('A ₦20 price increase')-1);
+assert(reviewed.questions[i][6].includes('500')||reviewed.questions[i][6].includes('₦100'));
+console.log('Exam default, applied questions and shuffled answer review passed.');

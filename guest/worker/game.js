@@ -67,12 +67,31 @@ function practicePack(d){
  return practiceData[practiceIndex[key]][levelsOfPlay.indexOf(d.level)]
 }
 async function drawPractice(d,count,existing){
- const encoded=practicePack(d)[1];
+ const [,encoded,hasScenes,calculationCount]=practicePack(d);
  const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
  const stream=new Response(bytes).body.pipeThrough(new DecompressionStream('gzip'));
  const pack=await new Response(stream).json();
  const seen=new Set(existing.map(q=>q[0].trim().toLowerCase()));
- return shuffled(pack).filter(q=>!seen.has(q[0].trim().toLowerCase())).slice(0,count).map(q=>{
+ const fresh=q=>!seen.has(q[0].trim().toLowerCase());
+ let selection=shuffled([...pack]).filter(fresh);
+ if(hasScenes){
+ // Draw different situations before reversing an earlier question.
+ // Reserve space for reasoning and calculations in short rounds.
+ const direct=shuffled(pack.slice(0,4)).filter(fresh);
+ const follow=shuffled(pack.slice(4,8)).filter(fresh);
+ const sums=shuffled(pack.slice(8,8+calculationCount)).filter(fresh);
+ const written=shuffled(pack.slice(8+calculationCount)).filter(fresh);
+ const demanding=['Advanced','Expert'].includes(d.level);
+ const reasoning=demanding?follow.splice(0,Math.ceil(count/3)):[];
+ if(!demanding&&count<=4&&d.level==='Intermediate'&&follow.length){
+ const item=follow.pop();
+ const same=direct.findIndex(q=>item[1]&&q[0].endsWith('\n'+item[1]));
+ if(same>=0){direct.splice(same,1)}
+ reasoning.push(item)
+ }
+ selection=[...written,...sums.slice(0,2),...reasoning,...direct,...sums.slice(2),...follow]
+ }
+ return shuffled(selection.slice(0,count)).map(q=>{
  const choices=shuffled(q.slice(1,5));
  return [q[0],...choices,choices.indexOf(q[1]),q[5]]
  })
@@ -103,7 +122,7 @@ export async function game(db,d){
  const id=crypto.randomUUID();
  const mode=['duel','solo','school','class','team'].includes(d.mode)?d.mode:'team';
  let cards=null,bankCount=0;
- const source=d.source??'builtin';
+ const source=d.source??(!d.setId&&d.topic?'practice':'builtin');
  requireThat(['builtin','mixed','bank','practice'].includes(source),'Choose a question source.');
  if(source!=='builtin')requireThat(!d.setId&&validChoice(d),'Choose a valid topic for the question bank.');
  if(d.setId){
