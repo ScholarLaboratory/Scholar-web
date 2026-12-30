@@ -3,16 +3,29 @@
 #identity .quick{margin:0}#identity button{padding:9px 14px;width:auto}
 #accessBox{border:none;border-radius:24px;padding:25px;color:#19183e;width:min(420px,94vw);max-height:90dvh}
 #accessBox::backdrop{background:#18094b99}#authError{color:#a12635}#accessBox button{margin-top:9px}
+#accessBox [hidden]{display:none!important}#secretCode{font:600 18px/1.6 monospace;overflow-wrap:anywhere;display:block;background:#f1eeff;color:#34229d;padding:14px;border-radius:12px;user-select:all}
+#identity small{display:block;max-width:490px}
 </style>
 <div id="identity"></div>
 <dialog id="accessBox" aria-labelledby="authTitle"><form id="accountForm">
 <span class="tag">Scholar · Student account</span><h2 id="authTitle"></h2><p id="authHelp"></p>
 <label>Private username<input id="authUser" autocomplete="username" autocapitalize="none" spellcheck="false" required minlength="4" maxlength="24" pattern="[A-Za-z][A-Za-z0-9_]{3,23}"></label>
 <small>Start with a letter. Use 4–24 letters, digits or underscores.</small>
-<label>Password<input id="authPass" type="password" minlength="12" maxlength="128" required></label><small>At least 12 characters. Try a phrase of unrelated words.</small>
+<div id="resetField" hidden><label>Recovery code<input id="resetCode" type="password" autocomplete="off" maxlength="64"></label></div>
+<label><span id="passwordTitle">Password</span><input id="authPass" type="password" minlength="12" maxlength="128" required></label><small>At least 12 characters. Try a phrase of unrelated words.</small>
 <div id="authConfirm"><label>Confirm password<input id="repeatPass" type="password" autocomplete="new-password"></label></div>
 <div role="alert" id="authError"></div>
 <button class="primary" id="authSubmit"></button>
+<button type="button" id="forgot">Forgot password?</button>
 <button type="button" id="authSwitch"></button>
 <button type="button" id="cancelAuth">Cancel</button>
-</form></dialog>
+</form>
+<div id="saveCode" hidden>
+<span class="tag">Account recovery</span>
+<h2>Save your recovery code</h2>
+<p id="codeInfo"></p>
+<code id="secretCode"></code>
+<p>Write it down somewhere private or use a password manager. Anyone with this code and your username can reset your password. Never share it.</p>
+<button type="button" id="copySecret">Copy code</button>
+<button class="primary" type="button" id="savedSecret">I’ve saved it</button>
+</div></dialog>
