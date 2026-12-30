@@ -4,5 +4,9 @@
     "build": "node build.mjs",
     "test": "node test.mjs",
     "dev": "node build.mjs && node dev.mjs"
+  },
+  "dependencies": {
+    "@netlify/database": "2.0.6",
+    "pg": "8.23.1"
   }
 }
