@@ -13,8 +13,9 @@ function studentField(level){
 function focusLabel(item){
  return item.topic?' · '+[item.term,item.topic,item.level||item.difficulty].map(esc).join(' · '):''
 }
-function selector(){
- return studentField(profile?.me.grade)+'<label>Question standard<select name="grade" required></select></label><label>Subject group<select name="group"></select></label><label>Subject<select name="subject" required></select></label><label><span data-period>Term</span><select required name="term"></select></label><label>Topic<select required name="topic"></select></label><label>Difficulty<select name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Expert</option></select></label><div class="team" data-guide aria-live="polite"></div><small>Original revision questions. WAEC and JAMB tracks are practice, not official past papers.</small>'
+function selector(play=false){
+ const range=play?'<label>Topic range<select data-mix><option value="single">One topic</option><option value="all">Full subject · All topics and terms</option><option value="custom">Choose multiple topics</option></select></label>':'';
+ return studentField(profile?.me.grade)+'<label>Question standard<select name="grade" required></select></label><label>Subject group<select name="group"></select></label><label>Subject<select name="subject" required></select></label>'+range+'<label><span data-period>Term</span><select required name="term"></select></label><label>Topic<select required name="topic"></select></label><label>Difficulty<select name="level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option><option>Expert</option></select></label><div class="team" data-guide aria-live="polite"></div><small>Original revision questions. WAEC and JAMB tracks are practice, not official past papers.</small>'
 }
 function bindPicker(f,topic){
  const {student,grade,group,subject}=f.elements;
@@ -22,14 +23,15 @@ function bindPicker(f,topic){
  const entry=()=>outline[grade.value]?.[subject.value];
  let request=0;
  const mix=f.querySelector('[data-mix]'),choices=f.querySelector('[data-choices]');
+ const mixing=()=>mix && mix.value!=='single';
  const selected=()=>Array.from(choices.querySelectorAll('input:checked'),input=>JSON.parse(input.value));
  if(mix){
- f.paperSections=()=>mix.checked?selected():undefined;
+ f.paperSections=()=>mixing()?selected():undefined;
  const count=f.elements.count,source=f.elements.source,minutes=f.elements.minutes;
  const panel=f.querySelector('[data-paper]');
  let cacheKey='',capacity=null,delay;
  function summary(){
- if(!mix.checked)return;
+ if(!mixing())return;
  const list=selected(),n=Number(count.value),num=list.length;
  const key=JSON.stringify([grade.value,subject.value,level.value,list]);
  if(key!==cacheKey){
@@ -38,7 +40,7 @@ function bindPicker(f,topic){
  if(num>=2)delay=setTimeout(async()=>{
  try{
  const data=await api('bank',{grade:grade.value,subject:subject.value,level:level.value,sections:list});
- if(request===id&&mix.checked){capacity=data.practice;summary()}
+ if(request===id&&mixing()){capacity=data.practice;summary()}
  }catch{if(request===id){cacheKey='';f.querySelector('[data-bank]').textContent='The question count will be checked when you start.'}}
  },200)
  }
@@ -49,7 +51,7 @@ function bindPicker(f,topic){
  f.querySelector('[data-bank]').textContent=error||num+' selections · '+(capacity===null?'Checking availability…':capacity+' questions available')+' · '+pace+(num>n?'A random subset of topics will be used.':'Topics share the paper as evenly as possible.')
  }
  function showPaper(){
- const active=mix.checked;cacheKey='';
+ const active=mixing();cacheKey='';
  panel.hidden=!active;
  for(const input of [term,unit,source]){
  input.closest('label').hidden=active;
@@ -60,14 +62,21 @@ function bindPicker(f,topic){
  count.setCustomValidity('');
  if(active){
  ++request;
- choices.innerHTML=Object.entries(entry()?.terms||{}).map(([term,topics])=>
- '<fieldset><legend>'+esc(term)+'</legend>'+topics.map(topic=>'<label class="pick"><input type="checkbox" checked value="'+esc(JSON.stringify({term,topic}))+'">'+esc(topic)+'</label>').join('')+'</fieldset>').join('');
+ const wide=mix.value==='all',seen=new Set();
+ const terms=Object.entries(entry()?.terms||{});
+ const wideInfo=panel.querySelector('[data-wide]');
+ wideInfo.hidden=!wide;
+ panel.querySelector('[data-custom]').hidden=wide;
+ choices.innerHTML=terms.map(([term,list])=>{
+ const topics=list.filter(topic=>!wide||(!seen.has(topic)&&seen.add(topic)));
+ return '<fieldset><legend>'+esc(term)+'</legend>'+topics.map(topic=>'<label class="pick"><input type="checkbox" checked value="'+esc(JSON.stringify({term,topic}))+'">'+esc(topic)+'</label>').join('')+'</fieldset>'}).join('');
+ wideInfo.textContent=seen.size+' topics across '+terms.length+(['JAMB','WAEC'].includes(grade.value)?' revision blocks':' terms')+'. Exam-style questions rotate through different topics before repeating any.';
  summary()
  }else guide()
  }
  f.refreshPaper=showPaper;
  choices.onchange=minutes.oninput=f.elements.seconds.oninput=summary;
- count.oninput=()=>mix.checked?summary():availability();
+ count.oninput=()=>mixing()?summary():availability();
  panel.querySelectorAll('[data-pick]').forEach(btn=>btn.onclick=()=>{
  choices.querySelectorAll('input').forEach(box=>box.checked=btn.dataset.pick==='all');
  summary()
@@ -78,7 +87,7 @@ function bindPicker(f,topic){
  }
 
  async function availability(){
- if(mix?.checked){f.paperSummary();return}
+ if(mixing()){f.paperSummary();return}
  const status=f.querySelector('[data-bank]');
  if(!status)return;
  const id=++request;
@@ -125,7 +134,7 @@ function bindPicker(f,topic){
  function terms(){
  f.querySelector('[data-period]').textContent=['WAEC','JAMB'].includes(grade.value)?'Revision block':'Term';
  term.innerHTML=Object.keys(entry()?.terms||{}).map(t=>'<option>'+esc(t)+'</option>').join('');
- topics();if(mix?.checked)f.refreshPaper()
+ topics();if(mixing())f.refreshPaper()
  }
  subject.onchange=terms;term.onchange=topics;unit.onchange=level.onchange=guide;
  function subjects(){
@@ -271,7 +280,7 @@ function arena(mode,params){
  app.innerHTML='<div class="quick">'+Object.entries(modes).map(([k,t])=>'<a class="btn '+(mode===k?'selected':'')+'" href="#'+k+(setId?'&set='+encodeURIComponent(setId):'')+'">'+t+'</a>').join('')+'</div>'+
  '<div class="team row"><strong>Mix subjects in one exam</strong><a class="btn" href="#'+mode+'&exam=jamb">Build a multi-subject paper →</a></div>'+
  '<div class="grid"><section><span class="tag">New round</span><h2>'+modes[mode]+'</h2><p>'+subtitle+'</p><form id="create">'+fields(!duel&&!solo)+
- (setId?'<p class="team">Study club · Selected question set</p>'+studentField(profile.me.grade)+'<label>Number of questions<input name="count" type="number" min="1" step="1" placeholder="All questions"></label>':selector()+'<label>Question source<select name="source"><option value="practice">Exam-style practice only</option><option value="mixed">Exam practice + approved sets</option><option value="bank">Facilitator-approved only</option><option value="builtin">Quick drills · Recall and matching</option></select></label><label class="pick mix"><input type="checkbox" data-mix>Mix topics and terms</label><div data-paper hidden><p>Choose across terms or revision blocks. This paper uses exam-style practice questions.</p><div class="quick"><button type="button" data-forty>Set 40 questions</button><button type="button" data-pick="all">Select all</button><button type="button" data-pick="none">Clear all</button></div><div data-choices></div></div><label>Number of questions<input type="number" required min="1" step="1" value="5" name="count"></label><small data-bank aria-live="polite"></small>')+
+ (setId?'<p class="team">Study club · Selected question set</p>'+studentField(profile.me.grade)+'<label>Number of questions<input name="count" type="number" min="1" step="1" placeholder="All questions"></label>':selector(true)+'<label>Question source<select name="source"><option value="practice">Exam-style practice only</option><option value="mixed">Exam practice + approved sets</option><option value="bank">Facilitator-approved only</option><option value="builtin">Quick drills · Recall and matching</option></select></label><div data-paper hidden><p data-wide class="team" hidden></p><div data-custom><p>Choose across terms or revision blocks. This paper uses exam-style practice questions.</p><div class="quick"><button type="button" data-forty>Set 40 questions</button><button type="button" data-pick="all">Select all</button><button type="button" data-pick="none">Clear all</button></div><div data-choices></div></div></div><label>Number of questions<input type="number" required min="1" step="1" value="5" name="count"></label><small data-bank aria-live="polite"></small>')+
  '<fieldset><legend>Shared timer</legend><div class="timer"><label>Minutes<input name="minutes" type="number" min="0" max="180" step="1" required value="2"></label><label>Seconds<input name="seconds" type="number" min="0" max="59" step="1" required value="0"></label></div><small>Set any duration from 1 second to 180 minutes.</small></fieldset><button class="primary">'+(solo?'Start practice':'Create room')+' →</button></form></section>'+
  '<aside><span class="tag">Already invited?</span><h2>Join a room</h2><form id="enter"><label>Invite code<input required name="code" minlength="10" maxlength="10" placeholder="10 characters"></label><button class="primary">Find room →</button></form><div class="team"><strong>Fair play</strong><p>Everyone receives the same questions and answer order. Correct answers earn 10 XP.</p>Use a separate browser or device for each player.</div>'+recent()+'</aside></div>';
  const f=$('create');f.elements.name.value=profile.me.alias;
